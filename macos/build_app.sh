@@ -26,6 +26,7 @@ mkdir "$APP/Contents/Resources/backend/tonearm"
 cp "$ROOT"/tonearm/*.py "$APP/Contents/Resources/backend/tonearm/"
 cp "$ROOT/tools/macos_backend.py" "$APP/Contents/Resources/backend/tools/"
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
+cp "$DIR/icon/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 
 echo "== Included Python =="
 VENDOR="$DIR/vendor/python"

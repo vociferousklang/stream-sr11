@@ -42,6 +42,15 @@ macos/build_app.sh
 This runs the Mac tests and creates `macos/build/Tonearm for SR11.app`. It does
 not install or open it. The app is not notarized by Apple.
 
+To make the disk image that people download, in `dist`:
+
+```bash
+macos/make_installer.sh
+```
+
+The install steps, including Apple's warning about apps it has not checked, are
+in [Read Me First](macos/installer/Read%20Me%20First.txt).
+
 ## Read your music library
 
 Open the app and choose **Find My SR11**. The app listens for the SR11 on your

@@ -1,0 +1,46 @@
+TONEARM FOR SR11
+
+An unofficial app for browsing and playing the music on a FiiO SR11.
+Not made, supported or approved by FiiO.
+
+You need a Mac with Apple silicon and macOS 14 or later, and an SR11 on the
+same home network with its music drive plugged in.
+
+
+INSTALL
+
+1. Drag "Tonearm for SR11" onto the Applications folder in this window.
+2. Open Applications and double-click "Tonearm for SR11".
+3. Your Mac says Apple could not check this app. That is expected: checking
+   needs a paid Apple membership, which this free project does not have.
+   Click Done. Do NOT click Move to Bin.
+4. Open System Settings > Privacy & Security and scroll down to Security.
+   Next to the message about Tonearm for SR11, click Open Anyway, then
+   confirm with your password. The button is there for about an hour after
+   step 3. If it has gone, do step 2 again.
+5. Tonearm opens. If your Mac asks about devices on your local network,
+   click Allow. Without it, Tonearm cannot reach the SR11.
+
+Only do this for a copy you downloaded from the project's own page:
+https://github.com/vociferousklang
+
+You can now eject this window's disk and delete the downloaded file.
+
+
+FIRST USE
+
+1. Close FiiO Control, on your phone too. The SR11 takes one app at a time.
+2. Click Find My SR11, then Read My Music. A few thousand songs take
+   several minutes.
+3. Click Connect to play.
+
+
+REMOVE
+
+Quit Tonearm and drag it from Applications to the Bin. To remove its library,
+favourites and history as well, open Finder, choose Go > Go to Folder, enter
+~/Library/Application Support and put the "Tonearm for SR11" folder in the Bin.
+
+
+Copyright (c) 2026 Vociferous Klang. Free software under the GNU General Public
+License, version 3 or later. It comes with no warranty.

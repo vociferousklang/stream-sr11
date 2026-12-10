@@ -474,7 +474,7 @@ class QueueTests(unittest.TestCase):
         self.controller.connected = False
         self.queue._was_connected = True
         self.queue._poll()
-        self.assertIn("connection lost", self.queue.snapshot()["message"])
+        self.assertIn("disconnected", self.queue.snapshot()["message"])
         self.controller.connected = True
         self.controller.current = self.tracks_a[1]["device_track_id"]
         self.queue._poll()

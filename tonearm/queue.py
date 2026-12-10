@@ -1683,7 +1683,7 @@ class PlaybackQueue:
                 self._was_connected = False
                 with self._lock:
                     if self._state.active:
-                        self._state.message = "connection lost; queue paused"
+                        self._state.message = "disconnected; queue paused"
                         self._save()
             return
         if not self._was_connected:
