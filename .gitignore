@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Builds
+macos/.build/
+macos/.swiftpm/
+macos/build/
+dist/
+
+# Personal data: never commit a library, history, covers, journals or logs
+*.sqlite
+*.sqlite-*
+*.db
+*.artwork/
+*journal*.json
+*.lock
+private*/
+Devices/
+
+# Captures, firmware and archives
+*.pcap
+*.pcapng
+*.apk
+*.squashfs
+firmware/
+*.zip
+*.tar.gz
+*.dmg
+*.app/
+
+# Secrets and signing
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.mobileprovision
+
+# Mac, editor and AI tool files
+.DS_Store
+*.ips
+*.crash
+.vscode/
+.idea/
+.claude/

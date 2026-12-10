@@ -1,0 +1,61 @@
+import XCTest
+@testable import TonearmCore
+
+final class BackendConfigurationTests: XCTestCase {
+    private func temporaryStore() throws -> UserDefaults {
+        let name = "tonearm-tests-\(UUID().uuidString)"
+        let store = try XCTUnwrap(UserDefaults(suiteName: name))
+        addTeardownBlock { store.removePersistentDomain(forName: name) }
+        return store
+    }
+
+    func testNewUserStartsWithoutAnAddressOrAnyFilePath() throws {
+        let configuration = BackendConfiguration.load(
+            from: try temporaryStore(), environment: [:]
+        )
+        XCTAssertEqual(configuration, .defaults)
+        XCTAssertEqual(configuration.sr11Host, "")
+    }
+
+    func testSettingsSurviveSavingAndReset() throws {
+        let store = try temporaryStore()
+        let saved = BackendConfiguration(
+            deviceID: "living-room", sr11Host: "192.168.1.50",
+            sr11Port: 12100, pythonCommand: "python3"
+        )
+        saved.save(to: store)
+        XCTAssertEqual(BackendConfiguration.load(from: store, environment: [:]), saved)
+        let offline = BackendConfiguration.load(
+            from: store, environment: ["TONEARM_OFFLINE_ONLY": "1"]
+        )
+        XCTAssertEqual(offline.sr11Host, "")
+        BackendConfiguration.reset(in: store)
+        XCTAssertEqual(BackendConfiguration.load(from: store, environment: [:]), .defaults)
+    }
+
+    func testHelperComesFromInsideTheApp() throws {
+        let resources = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: resources) }
+        let backend = try XCTUnwrap(BackendConfiguration.backendDirectory(
+            resources: resources, environment: [:]
+        ))
+        XCTAssertEqual(backend.deletingLastPathComponent().path, resources.path)
+        XCTAssertNotNil(BackendConfiguration.startProblem(backend: backend))
+
+        let tools = backend.appendingPathComponent("tools")
+        try FileManager.default.createDirectory(
+            at: tools, withIntermediateDirectories: true
+        )
+        try Data().write(to: tools.appendingPathComponent("macos_backend.py"))
+        XCTAssertNil(BackendConfiguration.startProblem(backend: backend))
+
+        let launch = BackendConfiguration.defaults.launchConfiguration(
+            backend: backend, environment: [:]
+        )
+        XCTAssertFalse(launch.arguments.contains("--token"))
+        XCTAssertEqual(
+            launch.arguments[1], tools.appendingPathComponent("macos_backend.py").path
+        )
+    }
+}

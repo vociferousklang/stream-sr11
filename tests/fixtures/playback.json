@@ -1,0 +1,196 @@
+{
+  "source": "Invented playback exchange in the observed SR11 message format",
+  "redaction": "All names are invented. Message structure follows observed device behaviour.",
+  "frames": [
+    {
+      "packet": 249,
+      "command": "0100",
+      "payload": "00010002Marlow Fenderquist"
+    },
+    {
+      "packet": 251,
+      "command": "a202",
+      "payload": "{\"song\":\"{\\\"id\\\":1679,\\\"pos_id\\\":2,\\\"song_name\\\":\\\"Willow\\\",\\\"song_duration_time\\\":147000,\\\"song_artist_name\\\":\\\"Marlow Fenderquist\\\"}\",\"love\":false,\"playerflag\":2,\"state\":2,\"playing_num\":\"2/25\",\"work_mode\":\"LOCAL\"}"
+    },
+    {
+      "packet": 253,
+      "command": "a202",
+      "payload": "{\"state\":0}"
+    },
+    {
+      "packet": 253,
+      "command": "a103",
+      "payload": "00000000"
+    },
+    {
+      "packet": 309,
+      "command": "0201",
+      "payload": "0000"
+    },
+    {
+      "packet": 311,
+      "command": "a202",
+      "payload": "{\"state\":1}"
+    },
+    {
+      "packet": 313,
+      "command": "0201",
+      "payload": "0000"
+    },
+    {
+      "packet": 314,
+      "command": "a202",
+      "payload": "{\"state\":0}"
+    },
+    {
+      "packet": 362,
+      "command": "0201",
+      "payload": "0001"
+    },
+    {
+      "packet": 363,
+      "command": "a202",
+      "payload": "{\"song\":\"{\\\"id\\\":1677,\\\"pos_id\\\":3,\\\"song_name\\\":\\\"Lighthouse\\\",\\\"song_duration_time\\\":85000,\\\"song_artist_name\\\":\\\"Marlow Fenderquist\\\"}\",\"love\":false,\"playerflag\":2,\"state\":2,\"playing_num\":\"3/25\",\"work_mode\":\"LOCAL\"}"
+    },
+    {
+      "packet": 365,
+      "command": "a202",
+      "payload": "{\"state\":1}"
+    },
+    {
+      "packet": 367,
+      "command": "a202",
+      "payload": "{\"state\":0}"
+    },
+    {
+      "packet": 367,
+      "command": "a103",
+      "payload": "00000000"
+    },
+    {
+      "packet": 421,
+      "command": "0201",
+      "payload": "0002"
+    },
+    {
+      "packet": 423,
+      "command": "a103",
+      "payload": "00000000"
+    },
+    {
+      "packet": 425,
+      "command": "0201",
+      "payload": "0002"
+    },
+    {
+      "packet": 427,
+      "command": "a202",
+      "payload": "{\"song\":\"{\\\"id\\\":1679,\\\"pos_id\\\":2,\\\"song_name\\\":\\\"Willow\\\",\\\"song_duration_time\\\":147000,\\\"song_artist_name\\\":\\\"Marlow Fenderquist\\\"}\",\"love\":false,\"playerflag\":2,\"state\":2,\"playing_num\":\"2/25\",\"work_mode\":\"LOCAL\"}"
+    },
+    {
+      "packet": 429,
+      "command": "a202",
+      "payload": "{\"state\":1}"
+    },
+    {
+      "packet": 431,
+      "command": "a202",
+      "payload": "{\"state\":0}"
+    },
+    {
+      "packet": 501,
+      "command": "0201",
+      "payload": "0002"
+    },
+    {
+      "packet": 503,
+      "command": "a103",
+      "payload": "00000000"
+    },
+    {
+      "packet": 505,
+      "command": "0201",
+      "payload": "0002"
+    },
+    {
+      "packet": 507,
+      "command": "a202",
+      "payload": "{\"song\":\"{\\\"id\\\":1674,\\\"pos_id\\\":1,\\\"song_name\\\":\\\"Willow's Garden\\\",\\\"song_duration_time\\\":130000,\\\"song_artist_name\\\":\\\"Marlow Fenderquist\\\"}\",\"love\":false,\"playerflag\":2,\"state\":2,\"playing_num\":\"1/25\",\"work_mode\":\"LOCAL\"}"
+    },
+    {
+      "packet": 509,
+      "command": "a202",
+      "payload": "{\"state\":1}"
+    },
+    {
+      "packet": 511,
+      "command": "a202",
+      "payload": "{\"state\":0}"
+    },
+    {
+      "packet": 593,
+      "command": "0103",
+      "payload": "00008c8e"
+    },
+    {
+      "packet": 595,
+      "command": "a103",
+      "payload": "00008c8e"
+    },
+    {
+      "packet": 597,
+      "command": "a103",
+      "payload": "00009076"
+    },
+    {
+      "packet": 599,
+      "command": "0103",
+      "payload": "0000af77"
+    },
+    {
+      "packet": 600,
+      "command": "a103",
+      "payload": "0000945e"
+    },
+    {
+      "packet": 603,
+      "command": "a103",
+      "payload": "0000af77"
+    },
+    {
+      "packet": 605,
+      "command": "a103",
+      "payload": "0000b35f"
+    },
+    {
+      "packet": 665,
+      "command": "0100",
+      "payload": "00100002Marlow Fenderquist"
+    },
+    {
+      "packet": 667,
+      "command": "a202",
+      "payload": "{\"song\":\"{\\\"id\\\":1351,\\\"pos_id\\\":17,\\\"song_name\\\":\\\"Clara Winter's Theme\\\",\\\"song_duration_time\\\":279000,\\\"song_artist_name\\\":\\\"Marlow Fenderquist\\\"}\",\"love\":false,\"playerflag\":2,\"state\":2,\"playing_num\":\"17/25\",\"work_mode\":\"LOCAL\"}"
+    },
+    {
+      "packet": 669,
+      "command": "a202",
+      "payload": "{\"state\":1}"
+    },
+    {
+      "packet": 671,
+      "command": "a202",
+      "payload": "{\"state\":0}"
+    },
+    {
+      "packet": 721,
+      "command": "0201",
+      "payload": "0000"
+    },
+    {
+      "packet": 723,
+      "command": "a202",
+      "payload": "{\"state\":1}"
+    }
+  ]
+}

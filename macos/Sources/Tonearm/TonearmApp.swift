@@ -1,0 +1,73 @@
+import SwiftUI
+
+@main
+struct TonearmApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var model = AppModel()
+    @AppStorage(MiniPlayerKeys.showMenuBar) private var showMenuBar = true
+
+    var body: some Scene {
+        WindowGroup(id: TonearmWindowID.main) {
+            ContentView()
+                .appearancePalette()
+                .environmentObject(model)
+                .task {
+                    appDelegate.model = model
+                    await model.start()
+                }
+        }
+        .defaultSize(width: 1180, height: 760)
+        .windowStyle(.titleBar)
+        .windowToolbarStyle(.unified(showsTitle: true))
+        .commands {
+            CommandMenu("Library") {
+                Button("Search Library") {
+                    NotificationCenter.default.post(name: .tonearmFocusSearch, object: nil)
+                }
+                .keyboardShortcut("k")
+                Button("Refresh") {
+                    Task { await model.refresh() }
+                }
+                .keyboardShortcut("r")
+                Button("Restart Backend") {
+                    model.restartBackend()
+                }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+            }
+        }
+
+        Window("Mini Player", id: TonearmWindowID.miniPlayer) {
+            MiniPlayerView()
+                .appearancePalette()
+                .environmentObject(model)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+        .defaultPosition(.bottomTrailing)
+        // SwiftUI lists the window in the Window menu; this gives that item
+        // its shortcut.
+        .keyboardShortcut("m", modifiers: [.command, .shift])
+
+        // Write the setting only when it really changes: the status item
+        // writes back on every update, and each write re-evaluates the
+        // scenes.
+        MenuBarExtra(isInserted: Binding(
+            get: { showMenuBar },
+            set: { if $0 != showMenuBar { showMenuBar = $0 } },
+        )) {
+            MenuBarContent()
+                .appearancePalette()
+                .environmentObject(model)
+        } label: {
+            Image(systemName: "waveform")
+                .accessibilityLabel("Tonearm for SR11")
+        }
+        .menuBarExtraStyle(.window)
+
+        Settings {
+            SettingsView()
+                .appearancePalette()
+                .environmentObject(model)
+        }
+    }
+}

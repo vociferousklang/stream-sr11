@@ -1,0 +1,87 @@
+{
+  "provenance": "Synthetic sanitised fixture using only verified SR11 library-row fields (id, title, artist, album-in-context). No raw capture, private path, credential or playback-status metadata is included.",
+  "device": {
+    "profile_key": "fixture-sr11",
+    "display_name": "Fixture SR11",
+    "host": "127.0.0.1",
+    "port": 12100,
+    "profile": "fixture"
+  },
+  "storage": {
+    "ordinal": 1,
+    "label": "udisk1",
+    "evidence": "fixture"
+  },
+  "all_songs": {
+    "reported_total": 10,
+    "rows": [
+      {"id": 100, "title": "Intro", "artist": "Alpha"},
+      {"id": 101, "title": "Intro", "artist": "Beta"},
+      {"id": 102, "title": "\"8260\"", "artist": "Max Orwin"},
+      {"id": 103, "title": "Willow's Garden", "artist": "Marlow Fenderquist", "metadata": {"genre": "Soundtrack"}},
+      {"id": 104, "title": "’Round About Twilight", "artist": "Giles Marsh"},
+      {"id": 105, "title": "Fjörd", "artist": "Fjörd", "album": "Evergreen"},
+      {"id": 106, "title": "", "artist": ""},
+      {"id": 107, "title": "Truncated Artist", "artist": "Abe Colley and The Jazz Lante", "metadata": {"truncated_fields": ["artist"]}},
+      {"id": 108, "title": "Missing Album", "artist": "Alpha"},
+      {"id": 109, "title": "Same Title", "artist": "Gamma"}
+    ]
+  },
+  "albums": {
+    "rows": [
+      {"name": "8260", "count": 2},
+      {"name": "8260", "count": 2},
+      {"name": "Unique Album", "count": 2},
+      {"name": "Evergreen", "count": 1}
+    ]
+  },
+  "artists": {
+    "rows": [
+      {"name": "Alpha", "count": 2},
+      {"name": "Beta", "count": 1},
+      {"name": "Max Orwin", "count": 1},
+      {"name": "Marlow Fenderquist", "count": 1},
+      {"name": "Giles Marsh", "count": 1},
+      {"name": "Fjörd", "count": 1},
+      {"name": "Abe Colley and The Jazz Lante", "count": 1},
+      {"name": "Gamma", "count": 1}
+    ]
+  },
+  "genres": {
+    "rows": [
+      {"name": "Rock", "count": 4},
+      {"name": "Jazz", "count": 3},
+      {"name": "Soundtrack", "count": 1}
+    ]
+  },
+  "album_tracks": {
+    "8260": {
+      "rows": [
+        {"id": 102, "title": "\"8260\"", "artist": "Max Orwin"},
+        {"id": 100, "title": "Intro", "artist": "Alpha"}
+      ]
+    },
+    "Unique Album": {
+      "rows": [
+        {"id": 108, "title": "Missing Album", "artist": "Alpha"},
+        {"id": 109, "title": "Same Title", "artist": "Gamma"}
+      ]
+    }
+  },
+  "artist_tracks": {
+    "Alpha": {
+      "rows": [
+        {"id": 100, "title": "Intro", "artist": "Alpha"},
+        {"id": 108, "title": "Missing Album", "artist": "Alpha"}
+      ]
+    }
+  },
+  "genre_tracks": {
+    "Jazz": {
+      "rows": [
+        {"id": 104, "title": "’Round About Twilight", "artist": "Giles Marsh"},
+        {"id": 107, "title": "Truncated Artist", "artist": "Abe Colley and The Jazz Lante"}
+      ]
+    }
+  }
+}

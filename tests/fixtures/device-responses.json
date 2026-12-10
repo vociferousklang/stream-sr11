@@ -1,0 +1,18 @@
+{
+  "tracks": [
+    "0019[{\"id\":1674,\"title\":\"Willow's Garden\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1679,\"title\":\"Willow\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1677,\"title\":\"Lighthouse\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1684,\"title\":\"Grey Otter\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1680,\"title\":\"Fox Beat\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1344,\"title\":\"Waltz of the Glass Owl\",\"artist\":\"Marlow Fenderquist\"}]",
+    "0019[{\"id\":1676,\"title\":\"Cold Lake Cabin/The Low Road\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1686,\"title\":\"Rain Barn Blues\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1691,\"title\":\"Slow Ember\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1690,\"title\":\"Edmund's Theme\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1688,\"title\":\"Juniper Boogie\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1687,\"title\":\"Late Harbor Swing\",\"artist\":\"Marlow Fenderquist\"}]",
+    "0019[{\"id\":1693,\"title\":\"Tin Lamp Dance\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1683,\"title\":\"I'm Lost Now\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1689,\"title\":\"Clive and Bertha\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1678,\"title\":\"Near You\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1351,\"title\":\"Clara Winter's Theme\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1681,\"title\":\"Clara's Dusk Boogie\",\"artist\":\"Marlow Fenderquist\"}]",
+    "0019[{\"id\":1675,\"title\":\"Dawn Theme Intro\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1694,\"title\":\"Dawn Theme Farewell\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1692,\"title\":\"Old Boots\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1695,\"title\":\"Quiet Bells\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1685,\"title\":\"Dreamers' Vibration\",\"artist\":\"Marlow Fenderquist\"},{\"id\":1682,\"title\":\"Nettie\",\"artist\":\"Marlow Fenderquist\"}]",
+    "0019[{\"id\":1346,\"title\":\"Pine Ridge Theme\",\"artist\":\"Marlow Fenderquist\"}]"
+  ],
+  "status": {
+    "song": "{\"id\": 1679, \"pos_id\": 2, \"song_name\": \"Willow\", \"song_duration_time\": 147000, \"song_sample_rate\": 44100, \"song_encoding_rate\": 16, \"song_bit_rate\": 1411, \"song_artist_name\": \"Marlow Fenderquist\", \"song_album_name\": \"Pine Ridge - Season Two Music\", \"song_style_name\": \"Soundtrack\", \"song_track\": 15, \"song_channel\": 2, \"is_sacd\": false, \"is_cue\": false, \"is_dsd\": false}",
+    "love": false,
+    "playerflag": 2,
+    "state": 1,
+    "playing_num": "2/25",
+    "work_mode": "LOCAL"
+  },
+  "first_artist_page": "0176[{\"count\":1,\"name\":\"7oak\"},{\"count\":1,\"name\":\"Toby Marlowe\"},{\"count\":1,\"name\":\"Nora Kestle\"},{\"count\":1,\"name\":\"Opal Fern\"},{\"count\":1,\"name\":\"Clara Hopper\"},{\"count\":13,\"name\":\"Robin In Meadow\"}]"
+}
