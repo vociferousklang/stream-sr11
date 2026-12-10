@@ -7,7 +7,7 @@ import sqlite3
 import tempfile
 import unittest
 
-from tonearm.library import (
+from streamsr11.library import (
     Album,
     Artist,
     BrowseContext,
@@ -16,15 +16,15 @@ from tonearm.library import (
     PaginationResult,
     Track,
 )
-from tonearm.library_import import (
+from streamsr11.library_import import (
     CatalogueImporter,
     CatalogueSnapshot,
     ImportState,
     normalize_text,
 )
-from tonearm.library_engine import MusicLibrary
-from tonearm.library_query import LibraryQuery
-from tonearm.library_store import (
+from streamsr11.library_engine import MusicLibrary
+from streamsr11.library_query import LibraryQuery
+from streamsr11.library_store import (
     AmbiguousEntityError,
     DeviceProfile,
     LibraryConflictError,

@@ -17,13 +17,13 @@ from tests.test_attached import Loopback, PLAYING, send_frame
 from tests.support import initialize_journal
 from tests import test_http_api
 from tests.test_service import FakeShared, make_service
-from tonearm.connection import local_session_factory
-from tonearm.coordinator import CommandOutcome, CommandState
-from tonearm.live_controller import LivePlaybackController
-from tonearm.http_api import HTTPAPIConfig, LocalHTTPAPI
-from tonearm.persistence import DurableUncertaintyStore, StoreDurabilityError
-from tonearm.protocol import FrameDecoder
-from tonearm.service import (
+from streamsr11.connection import local_session_factory
+from streamsr11.coordinator import CommandOutcome, CommandState
+from streamsr11.live_controller import LivePlaybackController
+from streamsr11.http_api import HTTPAPIConfig, LocalHTTPAPI
+from streamsr11.persistence import DurableUncertaintyStore, StoreDurabilityError
+from streamsr11.protocol import FrameDecoder
+from streamsr11.service import (
     DeviceConfig,
     EventKind,
     ServiceBusy,
@@ -32,9 +32,9 @@ from tonearm.service import (
     ServiceNotRunning,
     ServiceReconciliationRefused,
     ServiceUncertaintyBlocked,
-    TonearmService,
+    StreamSR11Service,
 )
-from tonearm.uncertainty import (
+from streamsr11.uncertainty import (
     CommandKind,
     IntentState,
     ReconciliationDecision,
@@ -472,7 +472,7 @@ class LiveControllerReconcileTests(unittest.TestCase):
             controller.reconcile_uncertainty('i', 'abandoned', note='n')
         with self.assertRaises(ServiceNotRunning):
             controller.recover_pending_commit('i')
-        with mock.patch('tonearm.live_controller.TonearmService', FakeLive):
+        with mock.patch('streamsr11.live_controller.StreamSR11Service', FakeLive):
             controller.start()
             self.assertEqual(
                 controller.reconcile_uncertainty('i', 'abandoned', note='n'),
@@ -604,7 +604,7 @@ def _start_service(port, journal):
         observation_duration=30.0,
         event_buffer=16,
     )
-    service = TonearmService(
+    service = StreamSR11Service(
         config,
         session_factory=local_session_factory(
             '127.0.0.1', timeout=1.0, port=port,

@@ -4,7 +4,7 @@ import json
 import tempfile
 import unittest
 
-from tonearm.metadata import (
+from streamsr11.metadata import (
     ArtworkUnavailable,
     CoverArtClient,
     DownloadRejected,
@@ -300,7 +300,7 @@ class MusicBrainzClientTests(unittest.TestCase):
         url, headers, _ = transport.requests[0]
         self.assertIn("release%3A%22Alpha+Album%22", url)
         self.assertIn("artist%3A%22Alpha+Artist%22", url)
-        self.assertIn("TonearmForSR11/", headers["User-Agent"])
+        self.assertIn("StreamSR11/", headers["User-Agent"])
 
     def test_one_logical_request_waits_once(self):
         class CountingLimiter:
@@ -509,7 +509,7 @@ class CoverArtClientTests(unittest.TestCase):
             client.front_image(release_id="r1")
 
     def test_transport_rejects_non_provider_hosts(self):
-        from tonearm.metadata import HttpTransport
+        from streamsr11.metadata import HttpTransport
         transport = HttpTransport(allowed_hosts=("musicbrainz.org",))
         with self.assertRaises(DownloadRejected):
             transport.get("https://example.invalid/image.jpg")

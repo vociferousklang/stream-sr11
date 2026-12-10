@@ -5,10 +5,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tonearm.cached_library import CachedLibrary
-from tonearm.http_api import HTTPAPIConfig, LocalHTTPAPI
-from tonearm.library_engine import MusicLibrary
-from tonearm.queue import (
+from streamsr11.cached_library import CachedLibrary
+from streamsr11.http_api import HTTPAPIConfig, LocalHTTPAPI
+from streamsr11.library_engine import MusicLibrary
+from streamsr11.queue import (
     PlaybackQueue,
     QueueShutdownIncomplete,
     QueueStore,

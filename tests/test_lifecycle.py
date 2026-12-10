@@ -1,6 +1,6 @@
 import unittest
 
-from tonearm.lifecycle import (
+from streamsr11.lifecycle import (
     AvailabilityPhase,
     CloseReason,
     ConnectionPhase,

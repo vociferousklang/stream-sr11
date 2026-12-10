@@ -5,10 +5,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tonearm.cached_library import CachedLibrary
-from tonearm.http_api import HTTPAPIConfig, LocalHTTPAPI
-from tonearm.library_engine import MusicLibrary
-from tonearm.metadata import ProviderThrottled
+from streamsr11.cached_library import CachedLibrary
+from streamsr11.http_api import HTTPAPIConfig, LocalHTTPAPI
+from streamsr11.library_engine import MusicLibrary
+from streamsr11.metadata import ProviderThrottled
 
 from tests.test_artwork import image_bytes
 from tests.test_cached_library import _snapshot, fixture_albums

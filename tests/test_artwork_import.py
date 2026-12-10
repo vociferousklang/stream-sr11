@@ -20,20 +20,20 @@ from mutagen.id3 import ID3, APIC, TALB, TPE1, TPE2, TIT2
 from tests.test_artwork import catalogue_snapshot, image_bytes
 from tools import artwork_demo as demo
 from tools import artwork_import as bulk_cli
-from tonearm.artwork import (
+from streamsr11.artwork import (
     ArtworkDependencyError,
     ArtworkStore,
     sqlite_sidecar_paths,
 )
-from tonearm.artwork_import import (
+from streamsr11.artwork_import import (
     find_folder_artwork,
     read_audio_tags,
     scan_music_directory,
     select_artwork,
 )
-from tonearm.library_engine import MusicLibrary
-from tonearm.library_query import LibraryQuery
-from tonearm.library_store import LibraryStore
+from streamsr11.library_engine import MusicLibrary
+from streamsr11.library_query import LibraryQuery
+from streamsr11.library_store import LibraryStore
 
 
 def minimal_flac_bytes():
@@ -740,7 +740,7 @@ class BulkImportTests(BulkImportBase):
     def test_core_playback_does_not_import_artwork_dependencies(self):
         result = subprocess.run(
             [sys.executable, "-c",
-             "import sys, tonearm.service; "
+             "import sys, streamsr11.service; "
              "assert 'PIL' not in sys.modules; "
              "assert 'mutagen' not in sys.modules"],
             cwd=str(Path(__file__).resolve().parents[1]),

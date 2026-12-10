@@ -1,4 +1,4 @@
-"""Offline tests for the transport-independent Tonearm application service."""
+"""Offline tests for the transport-independent Stream SR11 application service."""
 from dataclasses import replace
 import json
 import socket
@@ -10,8 +10,8 @@ from pathlib import Path
 
 from tests.test_attached import Loopback, PLAYING, send_frame
 from tests.support import initialize_journal
-from tonearm.connection import ConnectionSupervisor, local_session_factory
-from tonearm.coordinator import (
+from streamsr11.connection import ConnectionSupervisor, local_session_factory
+from streamsr11.coordinator import (
     CommandCoordinator,
     CommandOutcome,
     CommandState,
@@ -22,17 +22,17 @@ from tonearm.coordinator import (
     SelectTrackIntent,
     ToggleIntent,
 )
-from tonearm.library import (
+from streamsr11.library import (
     BrowseContext,
     PaginationDiagnostics,
     PaginationResult,
     Track,
 )
-from tonearm.observation import PlaybackObservationStore
-from tonearm.persistence import DurableUncertaintyStore, StoreLockedError
-from tonearm.protocol import FrameDecoder
-from tonearm.uncertainty import CommandKind, TransmissionRecord
-from tonearm.service import (
+from streamsr11.observation import PlaybackObservationStore
+from streamsr11.persistence import DurableUncertaintyStore, StoreLockedError
+from streamsr11.protocol import FrameDecoder
+from streamsr11.uncertainty import CommandKind, TransmissionRecord
+from streamsr11.service import (
     DeviceConfig,
     DuplicateRequestError,
     EventTimeout,
@@ -48,9 +48,9 @@ from tonearm.service import (
     ServiceUnavailable,
     ServiceUncertaintyBlocked,
     SubscriptionClosed,
-    TonearmService,
+    StreamSR11Service,
 )
-from tonearm.shared_session import (
+from streamsr11.shared_session import (
     SharedSessionBlocked,
     SharedSessionSnapshot,
 )
@@ -201,7 +201,7 @@ def make_service(directory, *, shared=None, policy=ObservationPolicy.RESTORE_AFT
         event_buffer=event_buffer,
         suspend_timeout=1.0,
     )
-    return TonearmService(config, shared_session=shared), shared, journal
+    return StreamSR11Service(config, shared_session=shared), shared, journal
 
 
 class ServiceTests(unittest.TestCase):
@@ -717,7 +717,7 @@ class ServiceIntegrationLoopbackTests(unittest.TestCase):
                     observation_duration=30.0,
                     event_buffer=256,
                 )
-                service = TonearmService(
+                service = StreamSR11Service(
                     config,
                     session_factory=local_session_factory(
                         '127.0.0.1', timeout=1.0, port=loopback.port,
@@ -906,7 +906,7 @@ class ServiceLoopbackTests(unittest.TestCase):
                     observation_duration=30.0,
                     event_buffer=16,
                 )
-                service = TonearmService(
+                service = StreamSR11Service(
                     config,
                     session_factory=local_session_factory(
                         '127.0.0.1', timeout=1.0, port=loopback.port,
@@ -988,7 +988,7 @@ class ServiceLoopbackTests(unittest.TestCase):
                     observation_duration=30.0,
                     event_buffer=16,
                 )
-                service = TonearmService(
+                service = StreamSR11Service(
                     config,
                     session_factory=local_session_factory(
                         '127.0.0.1', timeout=1.0, port=loopback.port,
@@ -1098,7 +1098,7 @@ class WarmStorageTests(unittest.TestCase):
 
 
 def service_event_kind():
-    from tonearm.service import EventKind
+    from streamsr11.service import EventKind
     return EventKind.SERVICE
 
 

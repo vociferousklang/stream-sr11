@@ -9,14 +9,14 @@ import unittest
 from unittest.mock import patch
 
 from tests.test_coordinator import Behavior, FakeClock, FakeFactory
-from tonearm.connection import ConnectionSupervisor
-from tonearm.coordinator import (
+from streamsr11.connection import ConnectionSupervisor
+from streamsr11.coordinator import (
     CommandCoordinator,
     CommandState,
     DuplicateIntentError,
     ToggleIntent,
 )
-from tonearm.persistence import (
+from streamsr11.persistence import (
     DurableUncertaintyStore,
     StoreAlreadyExistsError,
     StoreCorruptError,
@@ -33,7 +33,7 @@ from tonearm.persistence import (
     StoreWriteError,
     UnsupportedStoreSchemaError,
 )
-from tonearm.uncertainty import (
+from streamsr11.uncertainty import (
     CommandKind,
     CommandUncertaintyLedger,
     IntentState,
@@ -185,7 +185,7 @@ class PersistenceTests(unittest.TestCase):
                 with self.assertRaises(error):
                     self.new_store().open()
         self.write_raw(json.dumps({
-            'schema_version': 99, 'kind': 'tonearm-uncertainty-journal',
+            'schema_version': 99, 'kind': 'streamsr11-uncertainty-journal',
             'scope': None, 'written_wall': 1.0, 'ledger': {},
         }).encode())
         with self.assertRaises(UnsupportedStoreSchemaError):
@@ -262,7 +262,7 @@ class PersistenceTests(unittest.TestCase):
         store = self.new_store()
         store.initialize_new()
         before = self.path.read_bytes()
-        with patch('tonearm.persistence.tempfile.mkstemp',
+        with patch('streamsr11.persistence.tempfile.mkstemp',
                    side_effect=OSError('no temp')):
             with self.assertRaises(StoreWriteError):
                 store.record_before_transmission(self.record())
@@ -274,7 +274,7 @@ class PersistenceTests(unittest.TestCase):
         store = self.new_store()
         store.initialize_new()
         before = self.path.read_bytes()
-        with patch('tonearm.persistence.os.fsync',
+        with patch('streamsr11.persistence.os.fsync',
                    side_effect=OSError('disk full')):
             with self.assertRaises(StoreWriteError):
                 store.record_before_transmission(self.record())
@@ -285,7 +285,7 @@ class PersistenceTests(unittest.TestCase):
         store = self.new_store()
         store.initialize_new()
         before = self.path.read_bytes()
-        with patch('tonearm.persistence.os.replace',
+        with patch('streamsr11.persistence.os.replace',
                    side_effect=OSError('replace failed')):
             with self.assertRaises(StoreWriteError):
                 store.record_before_transmission(self.record())
@@ -334,7 +334,7 @@ class PersistenceTests(unittest.TestCase):
         store.initialize_new()
         code = '''
 import sys
-from tonearm.persistence import DurableUncertaintyStore, StoreLockedError
+from streamsr11.persistence import DurableUncertaintyStore, StoreLockedError
 try:
     DurableUncertaintyStore(sys.argv[1], scope="test-device").open()
 except StoreLockedError:
@@ -354,8 +354,8 @@ sys.exit(0)
         store.close()
         code = '''
 import os, sys
-from tonearm.persistence import DurableUncertaintyStore
-from tonearm.uncertainty import CommandKind, TransmissionRecord
+from streamsr11.persistence import DurableUncertaintyStore
+from streamsr11.uncertainty import CommandKind, TransmissionRecord
 store = DurableUncertaintyStore(sys.argv[1], scope='test-device')
 store.open()
 store.record_before_transmission(TransmissionRecord(
@@ -752,7 +752,7 @@ os._exit(0)
             ('temp', 'tempfile.mkstemp', OSError('temp failed'), False),
             ('file-fsync', 'os.fsync', OSError('file sync failed'), False),
             ('replace', 'os.replace', OSError('replace failed'), False),
-            ('dir-fsync', 'tonearm.persistence.DurableUncertaintyStore._fsync_directory',
+            ('dir-fsync', 'streamsr11.persistence.DurableUncertaintyStore._fsync_directory',
              OSError('directory sync failed'), True),
         )
         for label, target, error, pending_expected in cases:
@@ -836,9 +836,9 @@ os._exit(0)
                 store = self._store_at(f'stage2-{label}.json')
                 confirmed = self._confirmed_in_store(store)
                 target = {
-                    'temp': 'tonearm.persistence.tempfile.mkstemp',
-                    'file-fsync': 'tonearm.persistence.os.fsync',
-                    'replace': 'tonearm.persistence.os.replace',
+                    'temp': 'streamsr11.persistence.tempfile.mkstemp',
+                    'file-fsync': 'streamsr11.persistence.os.fsync',
+                    'replace': 'streamsr11.persistence.os.replace',
                 }[label]
                 with patch(target, side_effect=side_effect):
                     with self.assertRaises(StoreWriteError):
@@ -898,7 +898,7 @@ os._exit(0)
             if calls['n'] == 2:
                 raise OSError('second temp failed')
             return original_mkstemp(*a, **k)
-        with patch('tonearm.persistence.tempfile.mkstemp', side_effect=second_mkstemp):
+        with patch('streamsr11.persistence.tempfile.mkstemp', side_effect=second_mkstemp):
             with self.assertRaises(StoreWriteError):
                 store.record_outcome(reconciled)
         store.close()
@@ -918,7 +918,7 @@ os._exit(0)
     def test_startup_barrier_failure_before_replacement(self):
         store = self._store_at('barrier-before.json')
         store.initialize_new()
-        with patch('tonearm.persistence.tempfile.mkstemp',
+        with patch('streamsr11.persistence.tempfile.mkstemp',
                    side_effect=OSError('barrier temp failed')):
             with self.assertRaises(StoreWriteError):
                 store.startup_barrier()

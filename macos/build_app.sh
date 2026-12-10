@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tests and builds "Tonearm for SR11.app" into macos/build. Does not open it.
+# Tests and builds "Stream SR11.app" into macos/build. Does not open it.
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -11,19 +11,19 @@ swift test
 
 echo "== Release build =="
 # Keep the builder's folder names out of the finished program.
-swift build -c release --product Tonearm \
+swift build -c release --product StreamSR11 \
     -Xswiftc -file-prefix-map -Xswiftc "$ROOT=." \
     -Xswiftc -gnone
 
 mkdir -p "$DIR/build"
 STAGE="$(mktemp -d "$DIR/build/stage.XXXXXX")"
-APP="$STAGE/Tonearm for SR11.app"
+APP="$STAGE/Stream SR11.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/backend/tools"
-cp "$DIR/.build/release/Tonearm" "$APP/Contents/MacOS/Tonearm"
-strip -S -x "$APP/Contents/MacOS/Tonearm"
+cp "$DIR/.build/release/StreamSR11" "$APP/Contents/MacOS/StreamSR11"
+strip -S -x "$APP/Contents/MacOS/StreamSR11"
 cp "$DIR/Info.plist" "$APP/Contents/Info.plist"
-mkdir "$APP/Contents/Resources/backend/tonearm"
-cp "$ROOT"/tonearm/*.py "$APP/Contents/Resources/backend/tonearm/"
+mkdir "$APP/Contents/Resources/backend/streamsr11"
+cp "$ROOT"/streamsr11/*.py "$APP/Contents/Resources/backend/streamsr11/"
 cp "$ROOT/tools/macos_backend.py" "$APP/Contents/Resources/backend/tools/"
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
 cp "$DIR/icon/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
@@ -73,7 +73,7 @@ if grep -rqF "$HOME" "$APP"; then
     exit 1
 fi
 
-FINAL="$DIR/build/Tonearm for SR11.app"
+FINAL="$DIR/build/Stream SR11.app"
 if [ -e "$FINAL" ]; then
     mv "$FINAL" "$STAGE/previous.app"
 fi

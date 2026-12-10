@@ -7,12 +7,12 @@ try:
 except ImportError:  # discovered as a top-level module
     import test_local as legacy
 
-from tonearm.__main__ import jsonable
-from tonearm.library import (
+from streamsr11.__main__ import jsonable
+from streamsr11.library import (
     Album, Artist, BrowseContext, Genre, PaginationDiagnostics, PaginationResult, Track,
 )
-from tonearm.local import LocalSession
-from tonearm.protocol import Frame, ProtocolError
+from streamsr11.local import LocalSession
+from streamsr11.protocol import Frame, ProtocolError
 
 
 def page(reply, total, rows):

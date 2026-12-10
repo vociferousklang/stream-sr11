@@ -4,20 +4,20 @@
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$DIR/.." && pwd)"
-APP="$DIR/build/Tonearm for SR11.app"
+APP="$DIR/build/Stream SR11.app"
 [ -d "$APP" ] || { echo "Run macos/build_app.sh first." >&2; exit 1; }
 codesign --verify --strict --deep "$APP"
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Contents/Info.plist")"
-OUT="$ROOT/dist/Tonearm-for-SR11-$VERSION.dmg"
+OUT="$ROOT/dist/Stream-SR11-$VERSION.dmg"
 
 STAGE="$(mktemp -d)"
-ditto --noextattr --noqtn "$APP" "$STAGE/Tonearm for SR11.app"
+ditto --noextattr --noqtn "$APP" "$STAGE/Stream SR11.app"
 cp "$DIR/installer/Read Me First.txt" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-codesign --verify --strict --deep "$STAGE/Tonearm for SR11.app"
+codesign --verify --strict --deep "$STAGE/Stream SR11.app"
 
 mkdir -p "$ROOT/dist"
-hdiutil create -quiet -ov -fs HFS+ -format ULMO -volname "Tonearm for SR11" \
+hdiutil create -quiet -ov -fs HFS+ -format ULMO -volname "Stream SR11" \
     -srcfolder "$STAGE" "$OUT"
 hdiutil verify -quiet "$OUT"
 (cd "$ROOT/dist" && shasum -a 256 "$(basename "$OUT")" | tee "$(basename "$OUT").sha256")

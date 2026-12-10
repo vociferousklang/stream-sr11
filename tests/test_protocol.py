@@ -1,5 +1,5 @@
 import unittest
-from tonearm.protocol import Frame, FrameDecoder, ProtocolError, IDENTIFY, OBSERVED_SR11_IDENTITY
+from streamsr11.protocol import Frame, FrameDecoder, ProtocolError, IDENTIFY, OBSERVED_SR11_IDENTITY
 
 # Exact reported wire strings, not independently extracted from original PCAP.
 FIXTURES = [b'0599000c0000', b'a599000c0301', b'05010008', b'0607000c0000',

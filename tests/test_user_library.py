@@ -7,11 +7,11 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 
-from tonearm.cached_library import CachedLibrary
-from tonearm.genre_groups import UNKNOWN, combined_groups, genre_groups
-from tonearm.http_api import HTTPAPIConfig, LocalHTTPAPI
-from tonearm.library_engine import MusicLibrary
-from tonearm.user_library import (
+from streamsr11.cached_library import CachedLibrary
+from streamsr11.genre_groups import UNKNOWN, combined_groups, genre_groups
+from streamsr11.http_api import HTTPAPIConfig, LocalHTTPAPI
+from streamsr11.library_engine import MusicLibrary
+from streamsr11.user_library import (
     PlayRecorder,
     UserLibrary,
     UserLibraryError,

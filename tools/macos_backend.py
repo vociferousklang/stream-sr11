@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Loopback backend for the Tonearm macOS application.
+"""Loopback backend for the Stream SR11 macOS application.
 
 Starts the secured loopback HTTP API.  Cached-library browsing is always
 read-only and offline.  A live SR11 service is created only when the client
@@ -18,24 +18,24 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tonearm import __version__  # noqa: E402
-from tonearm.cached_library import CachedLibrary  # noqa: E402
-from tonearm.client import local_ipv4  # noqa: E402
-from tonearm.device_folder import (  # noqa: E402
+from streamsr11 import PROJECT_URL, __version__  # noqa: E402
+from streamsr11.cached_library import CachedLibrary  # noqa: E402
+from streamsr11.client import local_ipv4  # noqa: E402
+from streamsr11.device_folder import (  # noqa: E402
     DEFAULT_DEVICE_ID,
     DeviceFolder,
 )
-from tonearm.discovery import DeviceFinder  # noqa: E402
-from tonearm.enrichment import (  # noqa: E402
+from streamsr11.discovery import DeviceFinder  # noqa: E402
+from streamsr11.enrichment import (  # noqa: E402
     ArtworkEnrichmentService,
     EnrichmentJobManager,
 )
-from tonearm.http_api import HTTPAPIConfig, LocalHTTPAPI  # noqa: E402
-from tonearm.library_scan import LibraryScanner  # noqa: E402
-from tonearm.live_controller import LivePlaybackController  # noqa: E402
-from tonearm.queue import PlaybackQueue, QueueStore  # noqa: E402
-from tonearm.service import DeviceConfig, ServiceConfig  # noqa: E402
-from tonearm.user_library import (  # noqa: E402
+from streamsr11.http_api import HTTPAPIConfig, LocalHTTPAPI  # noqa: E402
+from streamsr11.library_scan import LibraryScanner  # noqa: E402
+from streamsr11.live_controller import LivePlaybackController  # noqa: E402
+from streamsr11.queue import PlaybackQueue, QueueStore  # noqa: E402
+from streamsr11.service import DeviceConfig, ServiceConfig  # noqa: E402
+from streamsr11.user_library import (  # noqa: E402
     PlayRecorder,
     UserLibrary,
     UserLibraryError,
@@ -50,14 +50,14 @@ def build_parser():
         help="which SR11's folder to use; also names its profile and journal",
     )
     parser.add_argument(
-        "--devices-root", default=os.environ.get("TONEARM_DEVICES_ROOT", ""),
+        "--devices-root", default=os.environ.get("STREAMSR11_DEVICES_ROOT", ""),
         help=(
             "folder that holds one folder per SR11 (default: Application "
-            "Support; TONEARM_DEVICES_ROOT is also accepted)"
+            "Support; STREAMSR11_DEVICES_ROOT is also accepted)"
         ),
     )
     parser.add_argument(
-        "--host", default=os.environ.get("TONEARM_SR11_HOST", ""),
+        "--host", default=os.environ.get("STREAMSR11_HOST", ""),
         help="explicit local IPv4 address of the SR11; required only to connect",
     )
     parser.add_argument(
@@ -70,10 +70,10 @@ def build_parser():
     )
     parser.add_argument(
         "--musicbrainz-contact",
-        default=os.environ.get("TONEARM_MUSICBRAINZ_CONTACT", ""),
+        default=os.environ.get("STREAMSR11_MUSICBRAINZ_CONTACT", PROJECT_URL),
         help=(
-            "legitimate maintainer contact (URL or email) included in the "
-            "MusicBrainz User-Agent; leave unset if none is available"
+            "maintainer contact (URL or email) included in the MusicBrainz "
+            "User-Agent (default: the project's page)"
         ),
     )
     parser.add_argument(
@@ -103,7 +103,7 @@ def main(argv=None):
     )
     offline_only = bool(
         args.offline_only
-        or os.environ.get("TONEARM_OFFLINE_ONLY") == "1"
+        or os.environ.get("STREAMSR11_OFFLINE_ONLY") == "1"
     )
 
     def config_factory() -> ServiceConfig:

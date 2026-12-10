@@ -1,1 +1,1 @@
-"""Offline tests for the Tonearm for SR11 core."""
+"""Offline tests for the Stream SR11 core."""

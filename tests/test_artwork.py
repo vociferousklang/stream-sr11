@@ -17,7 +17,7 @@ from unittest import mock
 from PIL import Image
 
 from tools import artwork_demo as demo
-from tonearm.artwork import (
+from streamsr11.artwork import (
     ArtworkCorruptError,
     ArtworkDependencyError,
     ArtworkMigrationRequiredError,
@@ -31,7 +31,7 @@ from tonearm.artwork import (
     artist_key,
     inspect_image,
 )
-from tonearm.library import (
+from streamsr11.library import (
     Album,
     Artist,
     BrowseContext,
@@ -40,9 +40,9 @@ from tonearm.library import (
     PaginationResult,
     Track,
 )
-from tonearm.library_engine import MusicLibrary
-from tonearm.library_query import LibraryQuery
-from tonearm.library_store import LibraryStore
+from streamsr11.library_engine import MusicLibrary
+from streamsr11.library_query import LibraryQuery
+from streamsr11.library_store import LibraryStore
 
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -84,8 +84,8 @@ def _result(context, rows):
 def catalogue_snapshot(*, album_names=("Unique Album", "Shared Album", "Shared Album"),
                        tracks_by_album=None, track_title="Track 1",
                        artist="Artist"):
-    from tonearm.library_import import CatalogueSnapshot
-    from tonearm.library_store import DeviceProfile, StorageGeneration
+    from streamsr11.library_import import CatalogueSnapshot
+    from streamsr11.library_store import DeviceProfile, StorageGeneration
 
     if tracks_by_album is None:
         tracks_by_album = {
@@ -627,7 +627,7 @@ class ArtworkStoreTests(unittest.TestCase):
     def test_core_playback_does_not_import_pillow(self):
         result = subprocess.run(
             [sys.executable, "-c",
-             "import sys, tonearm.service; "
+             "import sys, streamsr11.service; "
              "assert 'PIL' not in sys.modules"],
             cwd=str(Path(__file__).resolve().parents[1]),
             capture_output=True, text=True,

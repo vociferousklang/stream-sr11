@@ -1,4 +1,4 @@
-# Other people's software in Tonearm for SR11
+# Other people's software in Stream SR11
 
 The app includes these parts, unchanged except that pieces it does not use are
 left out. The full licence texts are in the app, under
@@ -13,5 +13,10 @@ left out. The full licence texts are in the app, under
 
 The exact files and their fingerprints are in `macos/fetch_python.sh`.
 
-Cover-art searches use MusicBrainz and the Cover Art Archive. Those services and the covers they return have their own terms and
-owners. Covers are not part of this project.
+Mutagen and Pillow's Python parts are included as readable source code. The
+complete source of every part is at the links above.
+
+Cover-art searches use MusicBrainz and the Cover Art Archive. Those services and
+the covers they return have their own terms and owners. Covers belong to their
+copyright owners and are not part of this project: each person's app fetches
+them for that person's own library.

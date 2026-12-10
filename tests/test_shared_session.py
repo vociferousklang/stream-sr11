@@ -15,23 +15,23 @@ from unittest.mock import patch
 
 from tests.test_attached import Loopback, PLAYING, send_frame
 from tests.support import initialize_journal
-from tonearm.connection import ConnectionSupervisor, local_session_factory
-from tonearm.coordinator import (
+from streamsr11.connection import ConnectionSupervisor, local_session_factory
+from streamsr11.coordinator import (
     CommandState,
     DuplicateIntentError,
     SeekIntent,
     ToggleIntent,
 )
-from tonearm.persistence import DurableUncertaintyStore
-from tonearm.protocol import Frame, FrameDecoder
-from tonearm.shared_session import (
+from streamsr11.persistence import DurableUncertaintyStore
+from streamsr11.protocol import Frame, FrameDecoder
+from streamsr11.shared_session import (
     SharedSessionBlocked,
     SharedSessionBusy,
     SharedSessionCancelled,
     SharedSessionCommand,
     SharedSessionError,
 )
-from tonearm.uncertainty import IntentState, UncertaintyPersistenceError
+from streamsr11.uncertainty import IntentState, UncertaintyPersistenceError
 
 
 TRACK2 = {

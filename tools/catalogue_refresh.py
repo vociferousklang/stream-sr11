@@ -34,14 +34,14 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tonearm.client import local_ipv4
-from tonearm.connection import ConnectionSupervisor, local_session_factory
-from tonearm.device_folder import DEFAULT_DEVICE_ID, DeviceFolder
-from tonearm.lifecycle import CloseReason
-from tonearm.library_engine import MusicLibrary
-from tonearm.library_refresh import FullCatalogueRefresh
-from tonearm.library_scan import ReadOnlyBrowseView
-from tonearm.library_store import DeviceProfile, StorageGeneration
+from streamsr11.client import local_ipv4
+from streamsr11.connection import ConnectionSupervisor, local_session_factory
+from streamsr11.device_folder import DEFAULT_DEVICE_ID, DeviceFolder
+from streamsr11.lifecycle import CloseReason
+from streamsr11.library_engine import MusicLibrary
+from streamsr11.library_refresh import FullCatalogueRefresh
+from streamsr11.library_scan import ReadOnlyBrowseView
+from streamsr11.library_store import DeviceProfile, StorageGeneration
 
 
 IDENTITY_COMMAND = "0599"

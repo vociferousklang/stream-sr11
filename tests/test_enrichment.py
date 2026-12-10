@@ -4,15 +4,15 @@ import threading
 import unittest
 from pathlib import Path
 
-from tonearm.artwork import ArtworkStore
-from tonearm.cached_library import CachedLibrary
-from tonearm.enrichment import (
+from streamsr11.artwork import ArtworkStore
+from streamsr11.cached_library import CachedLibrary
+from streamsr11.enrichment import (
     ArtworkEnrichmentService,
     EnrichmentError,
     EnrichmentJobManager,
 )
-from tonearm.library_engine import MusicLibrary
-from tonearm.metadata import (
+from streamsr11.library_engine import MusicLibrary
+from streamsr11.metadata import (
     ArtworkUnavailable,
     ProviderThrottled,
     ProviderUnavailable,
@@ -468,7 +468,7 @@ class EnrichmentTests(unittest.TestCase):
 
     def test_repeated_find_reuses_provider_cache(self):
         from tests.test_metadata import FakeTransport, _json_response
-        from tonearm.metadata import (
+        from streamsr11.metadata import (
             MusicBrainzClient, ProviderCache, RateLimiter,
         )
         with tempfile.TemporaryDirectory() as directory:

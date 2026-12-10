@@ -1,0 +1,101 @@
+import XCTest
+@testable import StreamSR11Core
+
+final class QueuePresentationTests: XCTestCase {
+    private func snapshot(
+        active: Bool = true, detached: Bool = false,
+        completed: Bool = false, uncertain: Bool = false,
+        current: String? = "e2",
+    ) throws -> QueueSnapshot {
+        func entry(_ id: String, _ title: String) -> String {
+            """
+            {"entry_id": "\(id)", "device_track_id": 1, "title": "\(title)",
+             "artist": "Artist", "album": "Album", "album_id": 1,
+             "duration_ms": null, "track_number": null, "disc_number": null,
+             "all_songs_position": 1, "all_songs_total": 10,
+             "album_context_name": null, "album_context_position": null,
+             "album_context_total": null, "generation_id": 2,
+             "profile_key": "p", "stale": false}
+            """
+        }
+        let currentJSON = current.map { entry($0, "Current") } ?? "null"
+        let json = """
+        {"entries": [\(entry("e1", "One")), \(entry("e2", "Current"))],
+         "order": ["e1", "e2"],
+         "current_entry_id": \(current.map { "\"\($0)\"" } ?? "null"),
+         "current": \(currentJSON),
+         "requested_entry_id": null, "requested": null,
+         "active": \(active), "upcoming": [], "shuffle": false,
+         "repeat": "off", "mode": "managed", "generation_id": 2,
+         "profile_key": "p", "completed": \(completed),
+         "detached": \(detached), "uncertain": \(uncertain),
+         "message": null, "last_device_track_id": null,
+         "last_device_state": null, "last_request_id": null,
+         "last_outcome": null, "stale_entries": 0, "updated_at": "now"}
+        """
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode(QueueSnapshot.self, from: Data(json.utf8))
+    }
+
+    func testOwningQueueMarksCurrentEntryAsPlaying() throws {
+        let queue = try snapshot()
+        XCTAssertEqual(queue.role(of: "e2"), .playing)
+        XCTAssertEqual(queue.role(of: "e1"), .other)
+        XCTAssertNil(queue.currentEntryCaption)
+        XCTAssertEqual(queue.statusText, "Queue owns playback")
+    }
+
+    func testDetachedQueueDoesNotClaimItsLastEntryIsPlaying() throws {
+        let queue = try snapshot(active: false, detached: true)
+        XCTAssertEqual(queue.role(of: "e2"), .lastFromQueue)
+        XCTAssertEqual(queue.role(of: "e1"), .other)
+        XCTAssertEqual(queue.currentEntryCaption, "Last track from the queue")
+    }
+
+    func testDetachedStatusTellsTheOwnerHowToResume() throws {
+        let queue = try snapshot(active: false, detached: true)
+        XCTAssertTrue(queue.statusText.hasPrefix("Detached"))
+        XCTAssertTrue(queue.statusText.contains("press Play Queue"))
+    }
+
+    func testCompletedQueueTreatsCurrentEntryAsHistorical() throws {
+        let queue = try snapshot(active: false, completed: true)
+        XCTAssertEqual(queue.role(of: "e2"), .lastFromQueue)
+        XCTAssertEqual(
+            queue.statusText, "Queue finished — device playback may continue",
+        )
+    }
+
+    func testInactiveAndUncertainStatusesAreUnchanged() throws {
+        XCTAssertEqual(
+            try snapshot(active: false).statusText,
+            "Inactive — press Play Queue to arm",
+        )
+        XCTAssertEqual(
+            try snapshot(active: false, detached: true, uncertain: true).statusText,
+            "Outcome uncertain — inspect the device",
+        )
+    }
+
+    func testNoCaptionWithoutACurrentEntry() throws {
+        let queue = try snapshot(active: false, detached: true, current: nil)
+        XCTAssertNil(queue.currentEntryCaption)
+        XCTAssertEqual(queue.role(of: "e2"), .other)
+    }
+
+    func testShuffleLabelStatesTheSettingInWords() throws {
+        let off = try snapshot()
+        XCTAssertEqual(off.shuffleLabel, "Shuffle: Off")
+        let json = try JSONEncoder().encode(off)
+        var object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: json) as? [String: Any],
+        )
+        object["shuffle"] = true
+        let on = try JSONDecoder().decode(
+            QueueSnapshot.self,
+            from: JSONSerialization.data(withJSONObject: object),
+        )
+        XCTAssertEqual(on.shuffleLabel, "Shuffle: On")
+    }
+}

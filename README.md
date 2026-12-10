@@ -1,4 +1,6 @@
-# Tonearm for SR11
+<img src="docs/icon.png" width="128" alt="Stream SR11's icon: a record and a tonearm">
+
+# Stream SR11
 
 A Mac app for browsing and playing the music stored in a FiiO SR11 network
 streamer, over your own home network.
@@ -7,23 +9,81 @@ streamer, over your own home network.
 and "SR11" are used only to say which device the app works with. It does not
 change the SR11's firmware.
 
-## Status
+## What it does
 
-Early development. There is no release to download yet. The app includes its own
-Python, so nothing else has to be installed to run it, and reads the music
-library from the SR11 itself.
+- Finds your SR11 on the network and reads its music library
+- Browses and searches songs, albums, artists and genres
+- Plays, pauses, skips and moves within a song, with a queue
+- Keeps favourites and a list of what you played
+- Looks up missing album covers when you ask it to
+- Has a mini player, a menu bar control and a choice of colours
 
-It has been developed against one SR11. Other firmware versions, large
-libraries and other home networks are untested.
+It controls the SR11; the music still plays from the SR11 to your own DAC or
+amplifier. It does not play through the Mac or change the volume.
 
-## Requirements
+## Before you try it
+
+This is an early version. It was developed and tested with one SR11, one Mac and
+a library of about 6,750 songs. Other firmware versions, bigger libraries, other
+networks and older versions of macOS are untested.
+
+You need:
 
 - A Mac with Apple silicon and macOS 14 or later
-- To build it: Xcode's command line tools
-- A FiiO SR11 on the same network, with music on its own storage
-- FiiO Control, and any other app using the SR11, closed while Tonearm connects
+- A FiiO SR11 on the same network, with its music drive plugged in
+- FiiO Control, and any other app using the SR11, closed while Stream SR11 connects,
+  because the SR11 takes one app at a time
 
-## Build
+## Install
+
+1. Download the `.dmg` file from this project's
+   [Releases](https://github.com/vociferousklang/stream-sr11/releases) page
+   and open it.
+2. Drag **Stream SR11** onto **Applications**, then open it from there.
+3. Your Mac says Apple could not check the app. Checking needs a paid Apple
+   membership, which this free project does not have. Click **Done**, not
+   **Move to Bin**.
+4. In **System Settings > Privacy & Security**, scroll down to Security, click
+   **Open Anyway** and confirm with your password.
+5. If your Mac asks about devices on your local network, click **Allow**.
+
+The same steps, and how to remove the app, are in
+[Read Me First](macos/installer/Read%20Me%20First.txt) inside the download. Only
+install a copy that came from this page. Nothing else has to be installed.
+
+## Read your music library
+
+Open the app and choose **Find My SR11**. The app listens for the SR11 on your
+network; you can also type its address. Then choose **Read My Music**. This only
+reads the music lists; it does not play or change anything. A few thousand songs
+take several minutes. Nothing is saved until the whole list has been read, so a
+scan that is cancelled or interrupted leaves your library as it was.
+
+Then choose **Connect** to play.
+
+After adding or removing music, choose **Library > Scan SR11 Again**. Disconnect
+first: the SR11 takes one connection at a time.
+
+If your router gives the SR11 a new address, choose **Library > Find My SR11**.
+The app compares some songs to check that it is the same SR11, so no new scan is
+needed. The app keeps one SR11's library at a time.
+
+If two albums have exactly the same name, the SR11 cannot tell them apart, and
+the app shows their songs together.
+
+## If something goes wrong
+
+Please [open an issue](https://github.com/vociferousklang/stream-sr11/issues)
+and say what you did, what you expected, what happened, your macOS version and
+your SR11's firmware version. Issues are public, so do not attach your library
+or safety log.
+
+If the app says a command is uncertain, the SR11 may or may not have acted on it.
+Check what it is playing before trying again.
+
+## Build it yourself
+
+You need Xcode, opened once so that it can finish setting itself up.
 
 First download the Python, Pillow and Mutagen that go inside the app, about
 29 MB. Each file is checked against its published fingerprint and kept in
@@ -39,7 +99,7 @@ Then build:
 macos/build_app.sh
 ```
 
-This runs the Mac tests and creates `macos/build/Tonearm for SR11.app`. It does
+This runs the Mac tests and creates `macos/build/Stream SR11.app`. It does
 not install or open it. The app is not notarized by Apple.
 
 To make the disk image that people download, in `dist`:
@@ -47,28 +107,6 @@ To make the disk image that people download, in `dist`:
 ```bash
 macos/make_installer.sh
 ```
-
-The install steps, including Apple's warning about apps it has not checked, are
-in [Read Me First](macos/installer/Read%20Me%20First.txt).
-
-## Read your music library
-
-Open the app and choose **Find My SR11**. The app listens for the SR11 on your
-network; you can also type its address. If macOS asks about your local network,
-choose **Allow**. Then choose **Read My Music**. This only
-reads the music lists; it does not play or change anything. A few thousand songs
-take several minutes. Nothing is saved until the whole list has been read, so a
-scan that is cancelled or interrupted leaves your library as it was.
-
-After adding or removing music, choose **Library > Scan SR11 Again**. Disconnect
-first: the SR11 takes one connection at a time.
-
-If your router gives the SR11 a new address, choose **Library > Find My SR11**.
-The app compares some songs to check that it is the same SR11, so no new scan is
-needed. The app keeps one SR11's library at a time.
-
-If two albums have exactly the same name, the SR11 cannot tell them apart, and
-the app shows their songs together.
 
 ## Run the tests
 
@@ -92,11 +130,12 @@ macos/vendor/python/bin/python3 -B -m tests.fake_sr11 --songs 3000 --delay 0.02
 ## Your data and privacy
 
 - The library, favourites, history and safety log stay on your Mac, in
-  `~/Library/Application Support/Tonearm for SR11`.
+  `~/Library/Application Support/Stream SR11`.
 - The app talks to the SR11 directly on your network. It has no accounts,
   analytics or tracking.
-- Looking up cover art sends artist, album and sometimes track names to
-  MusicBrainz and the Cover Art Archive.
+- Looking up cover art happens only when you ask for it. It sends artist, album
+  and sometimes track names to MusicBrainz, and fetches covers from the Cover Art
+  Archive. Like any website, they also see your internet address.
 - The safety log records commands that were sent to the SR11 but not confirmed,
   so that the app never repeats one blindly. Do not delete it.
 

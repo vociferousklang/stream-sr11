@@ -13,8 +13,8 @@ import socketserver
 import threading
 import time
 
-from tonearm.discovery import ANNOUNCEMENT, GROUP, PORT
-from tonearm.protocol import Frame, FrameDecoder
+from streamsr11.discovery import ANNOUNCEMENT, GROUP, PORT
+from streamsr11.protocol import Frame, FrameDecoder
 
 
 def announce(stop, *, port=PORT, every=2.0):

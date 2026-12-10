@@ -1,6 +1,6 @@
 import unittest
 
-from tonearm.uncertainty import (
+from streamsr11.uncertainty import (
     CommandKind,
     CommandUncertaintyLedger,
     IntentState,

@@ -8,14 +8,14 @@ import threading
 import time
 import unittest
 
-from tonearm.coordinator import CommandState
-from tonearm.http_api import (
+from streamsr11.coordinator import CommandState
+from streamsr11.http_api import (
     HTTPAPIConfig,
     LocalHTTPAPI,
     _translate_service_error,
 )
-from tonearm.library import BrowseContext, Track
-from tonearm.service import (
+from streamsr11.library import BrowseContext, Track
+from streamsr11.service import (
     Capabilities,
     Capability,
     CommandResult,
@@ -118,7 +118,7 @@ class FakeSubscription:
                 if self._closed:
                     raise SubscriptionClosed('closed')
                 if not self._condition.wait(timeout):
-                    from tonearm.service import EventTimeout
+                    from streamsr11.service import EventTimeout
                     raise EventTimeout('timeout')
                 if not self._events and self._closed:
                     raise SubscriptionClosed('closed')

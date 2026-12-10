@@ -1,7 +1,7 @@
 """Helpers shared by several test modules."""
 from pathlib import Path
 
-from tonearm.persistence import DurableUncertaintyStore
+from streamsr11.persistence import DurableUncertaintyStore
 
 
 def initialize_journal(directory, scope='test'):

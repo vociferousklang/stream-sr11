@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local artwork demonstration for the Tonearm music library.
+"""Local artwork demonstration for the Stream SR11 music library.
 
 The catalogue database is opened read-only.  Artwork metadata is stored in a
 separate SQLite database and image files live in a content-addressed cache.
@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tonearm.artwork import (  # noqa: E402
+from streamsr11.artwork import (  # noqa: E402
     ArtworkError,
     ArtworkNotFoundError,
     ArtworkStore,
@@ -25,8 +25,8 @@ from tonearm.artwork import (  # noqa: E402
     is_hardlinked_database,
     sqlite_sidecar_paths,
 )
-from tonearm.library_query import LibraryQuery  # noqa: E402
-from tonearm.library_store import (  # noqa: E402
+from streamsr11.library_query import LibraryQuery  # noqa: E402
+from streamsr11.library_store import (  # noqa: E402
     LibraryError,
     LibraryNotFoundError,
     LibraryStore,

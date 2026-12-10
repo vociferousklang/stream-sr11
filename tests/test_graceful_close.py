@@ -7,8 +7,8 @@ import threading
 import time
 import unittest
 
-from tonearm.connection import ConnectionSupervisor
-from tonearm.local import LocalSession
+from streamsr11.connection import ConnectionSupervisor
+from streamsr11.local import LocalSession
 
 IDENTITY = 'a599000c0301'
 

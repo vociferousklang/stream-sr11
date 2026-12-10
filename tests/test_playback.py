@@ -8,10 +8,10 @@ try:
     from . import test_local as legacy
 except ImportError:  # discovered as a top-level module
     import test_local as legacy
-from tonearm.library import BrowseContext, PaginationDiagnostics, PaginationResult, Track
-from tonearm.local import LocalSession, parse_status
-from tonearm.playback import PlaybackState
-from tonearm.protocol import Frame, ProtocolError
+from streamsr11.library import BrowseContext, PaginationDiagnostics, PaginationResult, Track
+from streamsr11.local import LocalSession, parse_status
+from streamsr11.playback import PlaybackState
+from streamsr11.protocol import Frame, ProtocolError
 
 FIX = json.loads((pathlib.Path(__file__).parent/'fixtures/playback.json').read_text())
 CAPTURE = {}
@@ -182,7 +182,7 @@ class PlaybackTests(unittest.TestCase):
 
     def test_watch_quiet_period_returns_without_writes(self):
         s=LocalSession('127.0.0.1');s.identified=True;s.identity='a599000c0301';s.session_token=object()
-        with patch.object(s,'_receive',side_effect=socket.timeout), patch('tonearm.local.time.monotonic',side_effect=[0,0,1,1]), patch.object(s,'_send') as send:
+        with patch.object(s,'_receive',side_effect=socket.timeout), patch('streamsr11.local.time.monotonic',side_effect=[0,0,1,1]), patch.object(s,'_send') as send:
             self.assertEqual(s.watch(1)['events'],[])
             send.assert_not_called()
 

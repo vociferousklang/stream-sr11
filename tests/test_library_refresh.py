@@ -17,7 +17,7 @@ try:
 except ImportError:  # discovered as a top-level module
     import test_local as legacy
 
-from tonearm.library import (
+from streamsr11.library import (
     Album,
     Artist,
     BrowseContext,
@@ -26,15 +26,15 @@ from tonearm.library import (
     PaginationResult,
     Track,
 )
-from tonearm.library_engine import MusicLibrary
-from tonearm.library_import import CatalogueSnapshot
-from tonearm.library_refresh import (
+from streamsr11.library_engine import MusicLibrary
+from streamsr11.library_import import CatalogueSnapshot
+from streamsr11.library_refresh import (
     FullCatalogueRefresh,
     RefreshState,
     refresh_catalogue,
 )
-from tonearm.library_store import DeviceProfile, StorageGeneration
-from tonearm.protocol import Frame
+from streamsr11.library_store import DeviceProfile, StorageGeneration
+from streamsr11.protocol import Frame
 
 
 # A small synthetic catalogue.  All Songs carries only the verified row fields

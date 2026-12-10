@@ -9,14 +9,14 @@ import tempfile
 import threading
 import unittest
 
-from tonearm.artwork import ArtworkStore
-from tonearm.cached_library import (
+from streamsr11.artwork import ArtworkStore
+from streamsr11.cached_library import (
     CachedLibrary,
     CachedLibraryNotFound,
 )
-from tonearm.live_controller import LivePlaybackController
-from tonearm.http_api import HTTPAPIConfig, LocalHTTPAPI
-from tonearm.library import (
+from streamsr11.live_controller import LivePlaybackController
+from streamsr11.http_api import HTTPAPIConfig, LocalHTTPAPI
+from streamsr11.library import (
     Album,
     Artist,
     BrowseContext,
@@ -25,15 +25,15 @@ from tonearm.library import (
     PaginationResult,
     Track,
 )
-from tonearm.library_engine import MusicLibrary
-from tonearm.library_import import CatalogueSnapshot
-from tonearm.library_query import LibraryQuery
-from tonearm.library_store import (
+from streamsr11.library_engine import MusicLibrary
+from streamsr11.library_import import CatalogueSnapshot
+from streamsr11.library_query import LibraryQuery
+from streamsr11.library_store import (
     DeviceProfile,
     LibraryStore,
     StorageGeneration,
 )
-from tonearm.service import (
+from streamsr11.service import (
     DeviceConfig,
     NowPlaying,
     ServiceBusy,
@@ -718,7 +718,7 @@ class LiveControllerTests(unittest.TestCase):
         def config_factory():
             return ServiceConfig(
                 device=DeviceConfig("127.0.0.1", 12100, "mac-profile"),
-                journal_path=Path("/tmp/tonearm-live-controller-test.json"),
+                journal_path=Path("/tmp/streamsr11-live-controller-test.json"),
                 scope="mac-profile",
             )
 
@@ -744,7 +744,7 @@ class LiveControllerTests(unittest.TestCase):
     def test_start_and_shutdown_create_one_service(self):
         created = []
 
-        class FakeTonearmService:
+        class FakeStreamSR11Service:
             def __init__(self, config, *, session_factory=None):
                 self.config = config
                 self.started = False
@@ -805,12 +805,12 @@ class LiveControllerTests(unittest.TestCase):
         def config_factory():
             return ServiceConfig(
                 device=DeviceConfig("127.0.0.1", 12100, "mac-profile"),
-                journal_path=Path("/tmp/tonearm-live-controller-test.json"),
+                journal_path=Path("/tmp/streamsr11-live-controller-test.json"),
                 scope="mac-profile",
             )
 
         with mock.patch(
-            "tonearm.live_controller.TonearmService", FakeTonearmService,
+            "streamsr11.live_controller.StreamSR11Service", FakeStreamSR11Service,
         ):
             controller = LivePlaybackController(config_factory)
             self.assertEqual(len(created), 0)
@@ -912,13 +912,13 @@ class LiveControllerShutdownTests(unittest.TestCase):
     def _config_factory(self):
         return ServiceConfig(
             device=DeviceConfig("127.0.0.1", 12100, "mac-profile"),
-            journal_path=Path("/tmp/tonearm-live-controller-test.json"),
+            journal_path=Path("/tmp/streamsr11-live-controller-test.json"),
             scope="mac-profile",
         )
 
     def test_shutdown_failure_retains_service_and_retry_succeeds(self):
         with mock.patch(
-            "tonearm.live_controller.TonearmService", self.FakeService,
+            "streamsr11.live_controller.StreamSR11Service", self.FakeService,
         ):
             controller = LivePlaybackController(self._config_factory)
             controller.start()
@@ -953,7 +953,7 @@ class LiveControllerShutdownTests(unittest.TestCase):
                 super().start()
 
         with mock.patch(
-            "tonearm.live_controller.TonearmService", BlockingService,
+            "streamsr11.live_controller.StreamSR11Service", BlockingService,
         ):
             controller = LivePlaybackController(self._config_factory)
             thread = threading.Thread(target=controller.start)
@@ -972,7 +972,7 @@ class LiveControllerShutdownTests(unittest.TestCase):
     def test_playback_rejected_while_shutting_down(self):
         self.FakeService.fail_shutdowns = 0
         with mock.patch(
-            "tonearm.live_controller.TonearmService", self.FakeService,
+            "streamsr11.live_controller.StreamSR11Service", self.FakeService,
         ):
             controller = LivePlaybackController(self._config_factory)
             controller.start()
@@ -998,7 +998,7 @@ class OfflineOnlyBackendTests(unittest.TestCase):
             library.close()
             root = Path(__file__).resolve().parents[1]
             environment = os.environ.copy()
-            environment["TONEARM_OFFLINE_ONLY"] = "1"
+            environment["STREAMSR11_OFFLINE_ONLY"] = "1"
             process = subprocess.Popen(
                 [
                     sys.executable, str(root / "tools/macos_backend.py"),

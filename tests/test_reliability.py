@@ -17,18 +17,18 @@ from tests.test_attached import PLAYING, send_frame
 from tests.test_cached_library import _snapshot
 from tests.support import initialize_journal
 from tests import test_queue
-from tonearm.cached_library import CachedLibrary
-from tonearm.connection import ConnectionSupervisor, local_session_factory
-from tonearm.library_engine import MusicLibrary
-from tonearm.lifecycle import CloseReason
-from tonearm.live_controller import LivePlaybackController
-from tonearm.local import LocalSession, detect_silent_loss
-from tonearm.persistence import DurableUncertaintyStore, StoreLockedError
-from tonearm.protocol import FrameDecoder
-from tonearm.queue import PlaybackQueue, QueueStore
-from tonearm.service import (
+from streamsr11.cached_library import CachedLibrary
+from streamsr11.connection import ConnectionSupervisor, local_session_factory
+from streamsr11.library_engine import MusicLibrary
+from streamsr11.lifecycle import CloseReason
+from streamsr11.live_controller import LivePlaybackController
+from streamsr11.local import LocalSession, detect_silent_loss
+from streamsr11.persistence import DurableUncertaintyStore, StoreLockedError
+from streamsr11.protocol import FrameDecoder
+from streamsr11.queue import PlaybackQueue, QueueStore
+from streamsr11.service import (
     DeviceConfig, ServiceConfig, ServiceJournalBusy, ServiceUnavailable,
-    TonearmService,
+    StreamSR11Service,
 )
 
 
@@ -135,7 +135,7 @@ class LiveCase(unittest.TestCase):
         self.device = FakeSR11()
         self.addCleanup(self.device.close)
         settle = mock.patch(
-            'tonearm.live_controller.RECONNECT_SETTLE_SECONDS', 0.01,
+            'streamsr11.live_controller.RECONNECT_SETTLE_SECONDS', 0.01,
         )
         settle.start()
         self.addCleanup(settle.stop)
@@ -148,7 +148,7 @@ class LiveCase(unittest.TestCase):
         )
 
     def start_service(self):
-        service = TonearmService(
+        service = StreamSR11Service(
             self.config(), session_factory=local_session_factory(
                 '127.0.0.1', timeout=1.0, port=self.device.port,
             ),
@@ -178,7 +178,7 @@ class JournalContentionTests(LiveCase):
     def test_refused_command_is_clean_and_keeps_following(self):
         service = self.start_service()
         store = self.hold_journal()
-        with mock.patch('tonearm.shared_session.WRITER_LOCK_TIMEOUT', 0.05):
+        with mock.patch('streamsr11.shared_session.WRITER_LOCK_TIMEOUT', 0.05):
             with self.assertRaises(ServiceJournalBusy):
                 service.pause(request_id='refused')
         store.close()

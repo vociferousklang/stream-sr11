@@ -9,12 +9,12 @@ import sys
 import tempfile
 import unittest
 
-from tonearm.device_folder import (
+from streamsr11.device_folder import (
     DeviceFolder,
     DeviceFolderError,
     JournalLostError,
 )
-from tonearm.persistence import DurableUncertaintyStore, PersistenceError
+from streamsr11.persistence import DurableUncertaintyStore, PersistenceError
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -34,7 +34,7 @@ class DeviceFolderTests(unittest.TestCase):
         root = DeviceFolder.for_device().root
         self.assertEqual(
             root.relative_to(Path.home()).parts,
-            ("Library", "Application Support", "Tonearm for SR11",
+            ("Library", "Application Support", "Stream SR11",
              "Devices", "sr11"),
         )
 
@@ -144,7 +144,7 @@ class NewUserBackendTests(unittest.TestCase):
             self.assertEqual(process.returncode, 0)
             folder = (
                 Path(home) / "Library" / "Application Support"
-                / "Tonearm for SR11" / "Devices" / "sr11"
+                / "Stream SR11" / "Devices" / "sr11"
             )
             files = [p for p in Path(home).rglob("*") if p.is_file()]
             self.assertTrue(files)

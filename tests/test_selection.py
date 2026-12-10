@@ -13,11 +13,11 @@ try:
 except ImportError:  # discovered as a top-level module
     import test_local as legacy
 
-from tonearm.library import (
+from streamsr11.library import (
     Album, BrowseContext, Genre, PaginationDiagnostics, PaginationResult, Track,
 )
-from tonearm.local import LocalSession
-from tonearm.protocol import Frame, ProtocolError
+from streamsr11.local import LocalSession
+from streamsr11.protocol import Frame, ProtocolError
 
 ROOT = Frame('0408', b'0000mnt/')
 USB = Frame('a408', b'0001[{"id":1,"fileName":"udisk1","filePath":"/tmp/udisk1","isDir":true}]')

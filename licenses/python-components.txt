@@ -1,4 +1,4 @@
-Licences of software built into the Python that Tonearm for SR11 includes
+Licences of software built into the Python that Stream SR11 includes
 ========================================================================
 
 Copied from the licence documents of python-build-standalone (release 20261210)

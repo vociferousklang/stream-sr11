@@ -5,7 +5,7 @@ Testing with a real SR11 found that
 ``previous`` on the service, which only defines ``next_track`` and
 ``previous_track``.  Every press returned 500 before any device contact.  The
 existing HTTP tests used a fake service, so the mismatch went unnoticed.  These
-tests drive the routes against the real ``TonearmService`` (over a fake
+tests drive the routes against the real ``StreamSR11Service`` (over a fake
 shared session) and check the method names on ``LivePlaybackController``.
 """
 import tempfile
@@ -13,10 +13,10 @@ import unittest
 
 from tests import test_http_api
 from tests.test_service import make_service
-from tonearm.coordinator import NextIntent, PreviousIntent, ToggleIntent
-from tonearm.http_api import _COMMAND_METHODS, HTTPAPIConfig, LocalHTTPAPI
-from tonearm.live_controller import LivePlaybackController
-from tonearm.service import TonearmService
+from streamsr11.coordinator import NextIntent, PreviousIntent, ToggleIntent
+from streamsr11.http_api import _COMMAND_METHODS, HTTPAPIConfig, LocalHTTPAPI
+from streamsr11.live_controller import LivePlaybackController
+from streamsr11.service import StreamSR11Service
 
 
 class CommandRouteTests(unittest.TestCase):
@@ -25,7 +25,7 @@ class CommandRouteTests(unittest.TestCase):
     def test_route_methods_exist_on_real_service_and_controller(self):
         for route, method in _COMMAND_METHODS.items():
             with self.subTest(route=route):
-                self.assertTrue(callable(getattr(TonearmService, method, None)))
+                self.assertTrue(callable(getattr(StreamSR11Service, method, None)))
                 self.assertTrue(
                     callable(getattr(LivePlaybackController, method, None)),
                 )

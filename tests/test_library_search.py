@@ -3,9 +3,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tonearm.cached_library import CachedLibrary
-from tonearm.library_engine import MusicLibrary
-from tonearm.library_search import (
+from streamsr11.cached_library import CachedLibrary
+from streamsr11.library_engine import MusicLibrary
+from streamsr11.library_search import (
     ANYWHERE,
     EXACT,
     PHRASE,

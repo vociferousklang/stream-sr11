@@ -7,10 +7,10 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 
-from tonearm.cached_library import CachedLibrary
-from tonearm.library import BrowseContext
-from tonearm.library_engine import MusicLibrary
-from tonearm.queue import (
+from streamsr11.cached_library import CachedLibrary
+from streamsr11.library import BrowseContext
+from streamsr11.library_engine import MusicLibrary
+from streamsr11.queue import (
     PlaybackQueue,
     QueueError,
     QueueState,

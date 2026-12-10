@@ -12,15 +12,15 @@ import urllib.error
 import urllib.request
 
 from tests.fake_sr11 import FakeSR11
-from tonearm import live_controller
-from tonearm.cached_library import CachedLibrary
-from tonearm.http_api import HTTPAPIConfig, LocalHTTPAPI
-from tonearm.discovery import FinderBusy
-from tonearm.library_engine import MusicLibrary
-from tonearm.library_scan import LibraryScanner, ScanBusy
-from tonearm.library_store import DeviceProfile
-from tonearm.live_controller import LivePlaybackController
-from tonearm.service import ServiceBusy
+from streamsr11 import live_controller
+from streamsr11.cached_library import CachedLibrary
+from streamsr11.http_api import HTTPAPIConfig, LocalHTTPAPI
+from streamsr11.discovery import FinderBusy
+from streamsr11.library_engine import MusicLibrary
+from streamsr11.library_scan import LibraryScanner, ScanBusy
+from streamsr11.library_store import DeviceProfile
+from streamsr11.live_controller import LivePlaybackController
+from streamsr11.service import ServiceBusy
 
 
 LISTING_COMMANDS = {"0599", "0401", "0402", "0403", "0404", "0412", "0413", "0414"}

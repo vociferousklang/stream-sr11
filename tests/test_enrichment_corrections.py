@@ -9,19 +9,19 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tonearm.artwork import ArtworkStore
-from tonearm.cached_library import CachedLibrary
+from streamsr11.artwork import ArtworkStore
+from streamsr11.cached_library import CachedLibrary
 from http.client import HTTPConnection
 import json
 
-from tonearm.enrichment import (
+from streamsr11.enrichment import (
     ArtworkEnrichmentService,
     EnrichmentError,
     EnrichmentJobManager,
 )
-from tonearm.http_api import HTTPAPIConfig, LocalHTTPAPI
-from tonearm.library_engine import MusicLibrary
-from tonearm.metadata import (
+from streamsr11.http_api import HTTPAPIConfig, LocalHTTPAPI
+from streamsr11.library_engine import MusicLibrary
+from streamsr11.metadata import (
     ProviderThrottled,
     ProviderUnavailable,
     album_named_after_artist,

@@ -1,6 +1,6 @@
 import unittest
 
-from tonearm.observation import (
+from streamsr11.observation import (
     Freshness,
     NativePlaybackSequence,
     PlaybackObservationStore,

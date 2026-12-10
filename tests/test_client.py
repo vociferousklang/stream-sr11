@@ -1,7 +1,7 @@
 import socket
 import threading
 import unittest
-from tonearm.client import identify, local_ipv4
+from streamsr11.client import identify, local_ipv4
 
 
 class ClientTests(unittest.TestCase):

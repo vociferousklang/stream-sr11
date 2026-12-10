@@ -20,8 +20,8 @@ except ImportError:  # discovered as a top-level module
     import test_library_refresh as fixtures
 
 from tools import catalogue_refresh as tool
-from tonearm.library_store import DeviceProfile, StorageGeneration
-from tonearm.protocol import Frame, FrameDecoder
+from streamsr11.library_store import DeviceProfile, StorageGeneration
+from streamsr11.protocol import Frame, FrameDecoder
 
 
 class CatalogueLoopbackServer:

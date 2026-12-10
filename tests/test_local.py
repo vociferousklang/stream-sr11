@@ -4,9 +4,9 @@ import socket
 import threading
 import unittest
 from unittest.mock import patch
-from tonearm.local import LocalSession, parse_page, parse_status, progress_ms
-from tonearm.protocol import Frame, FrameDecoder, ProtocolError
-from tonearm.discovery import ANNOUNCEMENT
+from streamsr11.local import LocalSession, parse_page, parse_status, progress_ms
+from streamsr11.protocol import Frame, FrameDecoder, ProtocolError
+from streamsr11.discovery import ANNOUNCEMENT
 
 FIX = json.loads((pathlib.Path(__file__).parent/'fixtures/device-responses.json').read_text())
 ARTIST = 'Marlow Fenderquist'

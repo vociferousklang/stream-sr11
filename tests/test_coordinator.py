@@ -5,8 +5,8 @@ import unittest
 from dataclasses import dataclass, field
 from typing import Optional
 
-from tonearm.connection import ConnectionSupervisor, local_session_factory
-from tonearm.coordinator import (
+from streamsr11.connection import ConnectionSupervisor, local_session_factory
+from streamsr11.coordinator import (
     CommandCoordinator,
     CommandState,
     DuplicateIntentError,
@@ -16,9 +16,9 @@ from tonearm.coordinator import (
     SelectTrackIntent,
     ToggleIntent,
 )
-from tonearm.library import BrowseContext
-from tonearm.protocol import Frame, FrameDecoder
-from tonearm.uncertainty import (
+from streamsr11.library import BrowseContext
+from streamsr11.protocol import Frame, FrameDecoder
+from streamsr11.uncertainty import (
     CommandUncertaintyLedger,
     IntentState,
     ReconciliationDecision,
@@ -357,7 +357,7 @@ class CoordinatorTests(unittest.TestCase):
         thread = threading.Thread(target=lambda: result.append(coordinator.submit(ToggleIntent())))
         thread.start()
         self.assertTrue(entered.wait(2))
-        from tonearm.coordinator import CoordinatorBusy
+        from streamsr11.coordinator import CoordinatorBusy
         with self.assertRaises(CoordinatorBusy):
             coordinator.submit(NextIntent())
         release.set()

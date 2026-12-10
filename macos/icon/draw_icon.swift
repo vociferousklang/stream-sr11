@@ -1,4 +1,4 @@
-// Draws Tonearm's app icon: a record with a tonearm resting on it.
+// Draws Stream SR11's app icon: a record with a tonearm resting on it.
 // Run macos/icon/make_icon.sh to turn it into AppIcon.icns.
 import AppKit
 

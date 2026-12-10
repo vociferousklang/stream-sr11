@@ -6,8 +6,8 @@ import unittest
 from unittest import mock
 
 from tests.fake_sr11 import announce
-from tonearm import discovery
-from tonearm.discovery import DeviceFinder, FinderBusy, discover
+from streamsr11 import discovery
+from streamsr11.discovery import DeviceFinder, FinderBusy, discover
 
 
 def free_port():
@@ -47,6 +47,15 @@ class DiscoveryTests(unittest.TestCase):
             found = DeviceFinder(port=self.port).find()
         self.assertEqual(found["addresses"], ["192.168.1.50"])
         self.assertEqual(listen.call_count, 2)
+
+    def test_closing_ends_the_search(self):
+        finder = DeviceFinder(port=self.port)
+        timer = threading.Timer(0.2, finder.close)
+        timer.start()
+        self.addCleanup(timer.join)
+        started = time.monotonic()
+        self.assertEqual(finder.find()["addresses"], [])
+        self.assertLess(time.monotonic() - started, 3)
 
     def test_nothing_heard(self):
         self.assertEqual(

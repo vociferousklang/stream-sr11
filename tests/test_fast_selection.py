@@ -13,12 +13,12 @@ try:
 except ImportError:  # discovered as a top-level module
     import test_local as legacy
 
-from tonearm.library import (
+from streamsr11.library import (
     BrowseContext, PageResult, PaginationDiagnostics, PaginationResult, Track,
 )
-from tonearm.local import LocalSession
-from tonearm.protocol import Frame, ProtocolError
-from tonearm.selection import (
+from streamsr11.local import LocalSession
+from streamsr11.protocol import Frame, ProtocolError
+from streamsr11.selection import (
     SelectionEvidence, SelectionMismatchError, SelectionSource, SelectionTarget,
     SelectionTimings,
 )

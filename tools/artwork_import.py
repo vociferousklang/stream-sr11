@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Bulk local artwork import for the Tonearm music library.
+"""Bulk local artwork import for the Stream SR11 music library.
 
 Scans a music directory, reads FLAC/MP3 tags and embedded pictures with
 Mutagen, prefers embedded front covers over folder artwork, matches albums
-against the read-only Tonearm catalogue and imports artwork through the
+against the read-only Stream SR11 catalogue and imports artwork through the
 existing content-addressed artwork store.
 
 The default is a dry run.  Pass ``--apply`` to populate the artwork cache.
@@ -21,16 +21,16 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tonearm.artwork import (  # noqa: E402
+from streamsr11.artwork import (  # noqa: E402
     ArtworkError,
     ArtworkStore,
     ArtworkStoreMissingError,
     is_hardlinked_database,
     sqlite_sidecar_paths,
 )
-from tonearm.artwork_import import run_bulk_import  # noqa: E402
-from tonearm.library_query import LibraryQuery  # noqa: E402
-from tonearm.library_store import (  # noqa: E402
+from streamsr11.artwork_import import run_bulk_import  # noqa: E402
+from streamsr11.library_query import LibraryQuery  # noqa: E402
+from streamsr11.library_store import (  # noqa: E402
     LibraryError,
     LibraryNotFoundError,
     LibraryStore,
@@ -126,7 +126,7 @@ def build_parser():
     parser.add_argument("--music-dir", required=True,
                         help="music directory to scan recursively")
     parser.add_argument("--database", required=True,
-                        help="existing Tonearm catalogue database (read-only)")
+                        help="existing Stream SR11 catalogue database (read-only)")
     parser.add_argument("--profile-key",
                         help="device profile key (default: catalogue default)")
     parser.add_argument("--artwork-db",

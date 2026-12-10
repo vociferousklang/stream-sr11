@@ -2,26 +2,26 @@
 import PackageDescription
 
 let package = Package(
-    name: "Tonearm",
+    name: "StreamSR11",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "Tonearm", targets: ["Tonearm"]),
-        .library(name: "TonearmCore", targets: ["TonearmCore"]),
+        .executable(name: "StreamSR11", targets: ["StreamSR11"]),
+        .library(name: "StreamSR11Core", targets: ["StreamSR11Core"]),
     ],
     targets: [
         .target(
-            name: "TonearmCore",
-            path: "Sources/TonearmCore"
+            name: "StreamSR11Core",
+            path: "Sources/StreamSR11Core"
         ),
         .executableTarget(
-            name: "Tonearm",
-            dependencies: ["TonearmCore"],
-            path: "Sources/Tonearm"
+            name: "StreamSR11",
+            dependencies: ["StreamSR11Core"],
+            path: "Sources/StreamSR11"
         ),
         .testTarget(
-            name: "TonearmCoreTests",
-            dependencies: ["TonearmCore"],
-            path: "Tests/TonearmCoreTests"
+            name: "StreamSR11CoreTests",
+            dependencies: ["StreamSR11Core"],
+            path: "Tests/StreamSR11CoreTests"
         ),
     ]
 )

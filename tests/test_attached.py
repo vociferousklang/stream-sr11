@@ -10,13 +10,13 @@ import time
 import unittest
 from pathlib import Path
 
-from tonearm.attached import (
+from streamsr11.attached import (
     AttachedObservationError,
     AttachedObservationSession,
 )
-from tonearm.connection import ConnectionBusyError, ConnectionSupervisor, local_session_factory
-from tonearm.observation import Freshness
-from tonearm.protocol import Frame, FrameDecoder
+from streamsr11.connection import ConnectionBusyError, ConnectionSupervisor, local_session_factory
+from streamsr11.observation import Freshness
+from streamsr11.protocol import Frame, FrameDecoder
 
 
 PLAYING = {

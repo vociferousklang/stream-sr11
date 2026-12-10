@@ -2,14 +2,14 @@ import socket
 import threading
 import unittest
 
-from tonearm.connection import (
+from streamsr11.connection import (
     ConnectionCancelled,
     ConnectionSupervisor,
     classify_connection_error,
     local_session_factory,
 )
-from tonearm.lifecycle import CloseReason, ConnectionPhase, StorageReadinessModel
-from tonearm.protocol import Frame, FrameDecoder, ProtocolError
+from streamsr11.lifecycle import CloseReason, ConnectionPhase, StorageReadinessModel
+from streamsr11.protocol import Frame, FrameDecoder, ProtocolError
 
 
 IDENTITY = 'a599000c0301'
