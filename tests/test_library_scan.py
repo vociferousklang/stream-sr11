@@ -15,7 +15,10 @@ from tests.fake_sr11 import FakeSR11
 from tonearm import live_controller
 from tonearm.cached_library import CachedLibrary
 from tonearm.http_api import HTTPAPIConfig, LocalHTTPAPI
+from tonearm.discovery import FinderBusy
+from tonearm.library_engine import MusicLibrary
 from tonearm.library_scan import LibraryScanner, ScanBusy
+from tonearm.library_store import DeviceProfile
 from tonearm.live_controller import LivePlaybackController
 from tonearm.service import ServiceBusy
 
@@ -210,6 +213,94 @@ class FailedScanTests(ScanTestCase):
             self.assertTrue(self.scan(device)["unchanged"])
 
 
+class NewAddressTests(ScanTestCase):
+    """The same SR11, after the router gave it another address."""
+
+    def setUp(self):
+        super().setUp()
+        with FakeSR11(300) as device:
+            scanner = self.scanner(device)
+            scanner.start("127.0.0.1")
+            self.assertEqual(self.finish(scanner)["state"], "finished")
+        # Pretend that scan was made at another address.
+        self.record("192.168.1.50")
+        self.before = self.library.stats()
+
+    def record(self, host):
+        library = MusicLibrary(self.path)
+        library.store.ensure_device(DeviceProfile(profile_key="sr11", host=host))
+        library.close()
+        self.assertEqual(self.library.recorded_host(), host)
+
+    def check(self, device):
+        scanner = self.scanner(device, host="192.168.1.50")
+        self.assertEqual(
+            scanner.check_address("127.0.0.1")["task"], "address",
+        )
+        return scanner, self.finish(scanner)
+
+    def assert_refused(self, device, code):
+        scanner, status = self.check(device)
+        self.assertEqual(status["code"], code, status)
+        self.assertEqual(status["task"], "address")
+        self.assertEqual(scanner.host, "192.168.1.50")
+        self.assertEqual(self.library.recorded_host(), "192.168.1.50")
+        self.assertEqual(self.library.stats(), self.before)
+        self.controller.reserve_device()
+        self.controller.release_device()
+
+    def test_same_music_is_accepted_quickly(self):
+        with FakeSR11(300) as device:
+            scanner, status = self.check(device)
+        self.assertEqual(status, {
+            "state": "finished", "task": "address", "host": "127.0.0.1",
+        })
+        self.assertEqual(scanner.host, "127.0.0.1")
+        self.assertEqual(self.library.recorded_host(), "127.0.0.1")
+        self.assertEqual(self.library.stats(), self.before)
+        self.assertEqual(device.commands, ["0599"] + ["0401"] * 10)
+
+    def test_drive_that_is_not_open_yet(self):
+        with FakeSR11(300, drive_ready=False) as device:
+            self.assertEqual(self.check(device)[1]["state"], "finished")
+        self.assertEqual(device.commands.count("0501"), 1)
+
+    def test_other_number_of_songs(self):
+        with FakeSR11(299) as device:
+            self.assert_refused(device, "different_library")
+
+    def test_one_different_song_at_the_end(self):
+        with FakeSR11(300) as device:
+            device.tracks[-1] = (device.tracks[-1][0], "Other",
+                                 *device.tracks[-1][2:])
+            self.assert_refused(device, "different_library")
+
+    def test_empty_sr11(self):
+        with FakeSR11(0) as device:
+            self.assert_refused(device, "different_library")
+
+    def test_lost_connection(self):
+        with FakeSR11(300, drop_after=4) as device:
+            self.assert_refused(device, "interrupted")
+
+    def test_something_else_at_the_address(self):
+        with FakeSR11(300, identity=b"0999") as device:
+            self.assert_refused(device, "not_an_sr11")
+
+    def test_nothing_at_the_address(self):
+        with FakeSR11(300) as device:
+            pass
+        self.assert_refused(device, "unreachable")
+
+
+class NewAddressWithoutLibraryTests(ScanTestCase):
+    def test_needs_a_library(self):
+        with FakeSR11(6) as device:
+            with self.assertRaisesRegex(ValueError, "read the music"):
+                self.scanner(device).check_address("127.0.0.1")
+        self.assertEqual(device.commands, [])
+
+
 class OneConnectionTests(ScanTestCase):
     def test_playback_cannot_connect_during_a_scan(self):
         with FakeSR11(600, delay=0.01) as device:
@@ -264,10 +355,10 @@ class ScanRouteTests(ScanTestCase):
             with error:
                 return error.code, json.load(error)
 
-    def api(self, scanner):
+    def api(self, scanner, finder=None):
         api = LocalHTTPAPI(
             config=HTTPAPIConfig(host="127.0.0.1", port=0),
-            cached_library=self.library, scanner=scanner,
+            cached_library=self.library, scanner=scanner, finder=finder,
         )
         api.start()
         self.addCleanup(api.stop)
@@ -297,8 +388,36 @@ class ScanRouteTests(ScanTestCase):
                 self.request(api, "/v1/local/scan/cancel", {})[0], 200,
             )
 
+    def test_new_address_through_the_app_connection(self):
+        with FakeSR11(60) as device:
+            scanner = self.scanner(device)
+            api = self.api(scanner)
+            path = "/v1/local/scan/address"
+            self.assertEqual(
+                self.request(api, path, {"host": "127.0.0.1"})[0], 422,
+            )
+            self.assertEqual(self.request(api, path, {})[0], 422)
+            scanner.start("127.0.0.1")
+            self.finish(scanner)
+            code, status = self.request(api, path, {"host": "127.0.0.1"})
+            self.assertEqual((code, status["task"]), (202, "address"))
+            self.assertEqual(self.finish(scanner)["state"], "finished")
+
+    def test_finding_through_the_app_connection(self):
+        finder = mock.Mock()
+        finder.find.return_value = {"addresses": ["192.168.1.50"], "problem": None}
+        api = self.api(None, finder)
+        self.assertEqual(
+            self.request(api, "/v1/local/find", {}),
+            (200, {"addresses": ["192.168.1.50"], "problem": None}),
+        )
+        self.assertEqual(self.request(api, "/v1/local/find", {}, False)[0], 401)
+        finder.find.side_effect = FinderBusy("busy")
+        self.assertEqual(self.request(api, "/v1/local/find", {})[0], 409)
+
     def test_without_a_scanner(self):
         api = self.api(None)
+        self.assertEqual(self.request(api, "/v1/local/find", {})[0], 503)
         self.assertEqual(self.request(api, "/v1/local/scan")[0], 503)
 
 

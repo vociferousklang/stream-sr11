@@ -331,6 +331,16 @@ public final class TonearmAPIClient: @unchecked Sendable {
         try await post("/v1/local/scan", body: ["host": host], timeout: 30)
     }
 
+    /// Accepts a new address if the SR11 there holds the saved library.
+    public func checkAddress(host: String) async throws -> LibraryScanStatus {
+        try await post("/v1/local/scan/address", body: ["host": host], timeout: 30)
+    }
+
+    /// Listens for up to about 30 seconds. Nothing is sent to the SR11.
+    public func findSR11() async throws -> SR11Search {
+        try await post("/v1/local/find", body: [:], timeout: 45)
+    }
+
     public func cancelScan() async throws -> LibraryScanStatus {
         try await post("/v1/local/scan/cancel", body: [:], timeout: 15)
     }

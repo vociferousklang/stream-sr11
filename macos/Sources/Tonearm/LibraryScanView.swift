@@ -1,26 +1,25 @@
 import SwiftUI
 import TonearmCore
 
-/// Reads the list of music from the SR11: the address, the progress and what
-/// happened. Used for the first scan and for later ones.
+/// Reads the music list again, after music was added or removed.
 struct LibraryScanView: View {
     @EnvironmentObject private var model: AppModel
     @State private var address = BackendConfiguration.load().sr11Host
-    let firstScan: Bool
-    var done: (() -> Void)?
+    let done: () -> Void
 
-    private var status: LibraryScanStatus? { model.scanStatus }
-    private var isRunning: Bool { status?.isRunning == true }
+    private var status: LibraryScanStatus? {
+        model.scanStatus?.task == .address ? nil : model.scanStatus
+    }
 
     var body: some View {
         VStack(spacing: 18) {
             Image(systemName: "hifispeaker")
                 .font(.system(size: 34, weight: .light))
                 .foregroundStyle(.secondary)
-            Text(title)
+            Text(status?.state == .finished ? "Scan finished" : "Scan your library again")
                 .font(.system(size: 20, weight: .semibold))
-            if isRunning {
-                progress
+            if status?.isRunning == true {
+                ScanProgressView(firstScan: false, done: done)
             } else {
                 form
             }
@@ -28,48 +27,42 @@ struct LibraryScanView: View {
         .frame(maxWidth: 460)
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task { await model.refreshScanStatus() }
-    }
-
-    private var title: String {
-        if firstScan { return "Read the music on your SR11" }
-        return status?.state == .finished ? "Scan finished" : "Scan your library again"
+        .task {
+            if let suggested = model.scanAddress {
+                address = suggested
+                model.scanAddress = nil
+            }
+            await model.refreshScanStatus()
+        }
     }
 
     private var form: some View {
         VStack(spacing: 14) {
             if status?.state != .finished {
-                Text(firstScan
-                     ? "Tonearm reads the list of music once, so you can browse it without waiting. It does not play or change anything. A few thousand songs take several minutes."
-                     : "Do this after adding or removing music. Your favourites and history are kept. Playback has to be disconnected while it runs.")
+                Text("Do this after adding or removing music. Your favourites and history are kept. Playback has to be disconnected while it runs.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            outcome
+            ScanProblemView(task: .scan)
+            finished
             LabeledContent("SR11 address") {
-                TextField("e.g. 192.168.1.50", text: $address)
+                TextField("for example 192.168.1.50", text: $address)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 190)
                     .onSubmit(start)
             }
             .fixedSize()
             HStack(spacing: 10) {
-                if let done {
-                    Button(status?.state == .finished ? "Done" : "Close", action: done)
-                        .keyboardShortcut(.cancelAction)
-                }
-                Button(firstScan ? "Read My Music" : "Scan Again", action: start)
+                Button(status?.state == .finished ? "Done" : "Close", action: done)
+                    .keyboardShortcut(.cancelAction)
+                Button("Scan Again", action: start)
                     .keyboardShortcut(.defaultAction)
                     .disabled(trimmedAddress.isEmpty || !model.canScan)
             }
             if !model.canScan {
-                Text("Disconnect from the SR11 first. It takes one connection at a time.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else if firstScan {
-                Text("Close FiiO Control and any other app using the SR11 first.")
+                Text(model.deviceBusyReason)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -77,21 +70,8 @@ struct LibraryScanView: View {
     }
 
     @ViewBuilder
-    private var outcome: some View {
-        if let message = model.scanMessage ?? problem {
-            VStack(spacing: 6) {
-                Label(message, systemImage: "exclamationmark.triangle")
-                    .font(.callout)
-                if let detail = status?.detail, model.scanMessage == nil {
-                    Text(detail)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                        .lineLimit(3)
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        } else if let summary = status?.summary {
+    private var finished: some View {
+        if let summary = status?.summary {
             VStack(spacing: 6) {
                 Label(summary, systemImage: "checkmark.circle")
                     .font(.callout)
@@ -105,12 +85,25 @@ struct LibraryScanView: View {
         }
     }
 
-    private var problem: String? {
-        guard status?.state == .failed else { return nil }
-        return status?.message
+    private var trimmedAddress: String {
+        address.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var progress: some View {
+    private func start() {
+        guard !trimmedAddress.isEmpty, model.canScan else { return }
+        Task { await model.startScan(host: trimmedAddress) }
+    }
+}
+
+/// How far a running scan has come, with a way to stop it.
+struct ScanProgressView: View {
+    @EnvironmentObject private var model: AppModel
+    let firstScan: Bool
+    var done: (() -> Void)?
+
+    private var status: LibraryScanStatus? { model.scanStatus }
+
+    var body: some View {
         VStack(spacing: 12) {
             ProgressView(value: status?.fraction ?? 0)
                 .accessibilityLabel("Scan progress")
@@ -141,13 +134,33 @@ struct LibraryScanView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
+}
 
-    private var trimmedAddress: String {
-        address.trimmingCharacters(in: .whitespacesAndNewlines)
+/// Why the last scan or address check did not work, if it did not.
+struct ScanProblemView: View {
+    @EnvironmentObject private var model: AppModel
+    let task: LibraryScanStatus.Work
+
+    private var failed: LibraryScanStatus? {
+        guard let status = model.scanStatus, status.state == .failed,
+              (status.task ?? .scan) == task else { return nil }
+        return status
     }
 
-    private func start() {
-        guard !trimmedAddress.isEmpty, model.canScan else { return }
-        Task { await model.startScan(host: trimmedAddress) }
+    var body: some View {
+        if let message = model.scanMessage ?? failed?.message {
+            VStack(spacing: 6) {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                if let detail = failed?.detail, model.scanMessage == nil {
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .lineLimit(3)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }

@@ -5,7 +5,12 @@ library listing requests are sent, plus the already proven storage start-up
 check when the SR11 says it has no music.  Nothing is written until the whole
 library has been read, so a scan that fails or is cancelled leaves the library
 on this Mac exactly as it was.
+
+The same connection rules serve a second, much shorter task: checking that the
+SR11 at a new address holds the library already on this Mac, so that a changed
+address does not need a new scan.
 """
+from contextlib import contextmanager
 import math
 import threading
 import time
@@ -21,11 +26,16 @@ from .library_engine import MusicLibrary
 from .library_refresh import FullCatalogueRefresh, RefreshState
 from .library_store import DeviceProfile, StorageGeneration
 from .lifecycle import CloseReason
+from .local import SelectionMismatchError
 
 
 # The browse code accepts at most 600 s for one listing; a very large library
 # needs all of it.  The person can always press Cancel.
 LISTING_DEADLINE_SECONDS = 600.0
+
+# Pages of six songs compared before a new address is accepted. The SR11 gives
+# no name or serial number, so its music is the only way to recognise it.
+CHECKED_PAGES = 10
 
 _PHASES = {
     "all_songs": "songs",
@@ -194,7 +204,15 @@ class LibraryScanner:
 
     # --- control -------------------------------------------------------
 
-    def start(self, host: Optional[str] = None) -> dict:
+    def check_address(self, host: str) -> dict:
+        """Accept ``host`` as the SR11's new address if its music matches."""
+        if not host:
+            raise ValueError("enter your SR11's address first")
+        if not self._cached_library.health().get("catalogue"):
+            raise ValueError("read the music on your SR11 first")
+        return self.start(host, task="address")
+
+    def start(self, host: Optional[str] = None, *, task: str = "scan") -> dict:
         address = host if host else self.host
         if not address:
             raise ValueError("enter your SR11's address first")
@@ -215,9 +233,9 @@ class LibraryScanner:
             self._controller.reserve_device()
             self._cancel = threading.Event()
             self._progress = None
-            self._status = {"state": "running", "host": address}
+            self._status = {"state": "running", "task": task, "host": address}
             self._thread = threading.Thread(
-                target=self._run, args=(address, self._cancel),
+                target=self._run, args=(address, self._cancel, task),
                 name="library-scan", daemon=True,
             )
             self._thread.start()
@@ -256,17 +274,23 @@ class LibraryScanner:
 
     # --- the scan ------------------------------------------------------
 
-    def _run(self, host, cancel):
+    def _run(self, host, cancel, task):
         try:
             try:
-                snapshot, duplicates = self._collect(host, cancel)
+                if task == "address":
+                    self._compare(host, cancel)
+                else:
+                    snapshot, duplicates = self._collect(host, cancel)
             finally:
                 self._controller.release_device()
             if cancel.is_set():
                 raise ScanError("cancelled", "Scan cancelled.")
             with self._lock:
                 self._status["saving"] = True
-            outcome = self._publish(snapshot, duplicates, host)
+            if task == "address":
+                outcome = self._move(host)
+            else:
+                outcome = self._publish(snapshot, duplicates, host)
         except ScanError as exc:
             outcome = {
                 "state": "cancelled" if exc.code == "cancelled" else "failed",
@@ -279,12 +303,14 @@ class LibraryScanner:
                            "Your existing library was not changed.",
                 "detail": f"{type(exc).__name__}: {exc}",
             }
+        outcome["task"] = task
         with self._lock:
             if outcome["state"] == "finished":
                 self._host = host
             self._status = outcome
 
-    def _collect(self, host, cancel):
+    @contextmanager
+    def _connected(self, host):
         supervisor = ConnectionSupervisor(
             self._session_factory or local_session_factory(
                 host, timeout=self._timeout, port=self._port,
@@ -296,15 +322,18 @@ class LibraryScanner:
         except Exception as exc:
             raise _connection_message(exc) from exc
         try:
-            session = supervisor.session
+            yield supervisor.session
+        finally:
+            supervisor.release(
+                CloseReason.CLIENT_REQUEST, graceful=True,
+                grace_timeout=self._timeout,
+            )
+
+    def _collect(self, host, cancel):
+        with self._connected(host) as session:
             collection = self._read(session, host, cancel)
             if collection.complete and not collection.snapshot.all_songs.rows:
-                # Right after power-on the SR11 may not have opened its drive.
-                # This is the same start-up check playback already uses.
-                try:
-                    session.ensure_ready()
-                except Exception as exc:
-                    raise self._no_music(f"{type(exc).__name__}: {exc}") from exc
+                self._open_drive(session)
                 collection = self._read(session, host, cancel)
                 if (collection.complete
                         and not collection.snapshot.all_songs.rows):
@@ -312,11 +341,16 @@ class LibraryScanner:
             self._require_complete(collection, cancel)
             self._require_steady(session, collection.snapshot)
             return collection.snapshot, collection.duplicate_names
-        finally:
-            supervisor.release(
-                CloseReason.CLIENT_REQUEST, graceful=True,
-                grace_timeout=self._timeout,
-            )
+
+    def _open_drive(self, session):
+        """Right after power-on the SR11 may not have opened its drive.
+
+        This is the same start-up check playback already uses.
+        """
+        try:
+            session.ensure_ready()
+        except Exception as exc:
+            raise self._no_music(f"{type(exc).__name__}: {exc}") from exc
 
     def _read(self, session, host, cancel):
         view = ReadOnlyBrowseView(session)
@@ -384,6 +418,87 @@ class LibraryScanner:
                 "changed.",
                 f"{len(snapshot.all_songs.rows)} songs became {total}",
             )
+
+    # --- a new address for the same SR11 -------------------------------
+
+    def _compare(self, host, cancel):
+        """Raise unless this SR11 holds the library saved on this Mac."""
+        total, expected = self._expected_songs()
+        with self._connected(host) as session:
+            first = True
+            for offset, songs in expected:
+                if cancel.is_set():
+                    raise ScanError("cancelled", "Scan cancelled.")
+                try:
+                    try:
+                        page = session.all_songs_page(offset)
+                    except SelectionMismatchError:
+                        if not first:
+                            raise
+                        # An SR11 that has not opened its drive lists nothing.
+                        self._open_drive(session)
+                        page = session.all_songs_page(offset)
+                except ScanError:
+                    raise
+                except SelectionMismatchError as exc:
+                    raise self._other_library(str(exc)) from exc
+                except Exception as exc:
+                    raise ScanError(
+                        "interrupted",
+                        "The connection to your SR11 was lost during the "
+                        "check. Wait a moment and try again.",
+                        f"{type(exc).__name__}: {exc}",
+                    ) from exc
+                first = False
+                heard = [(row.id, row.title, row.artist) for row in page.rows]
+                if page.reported_total != total or heard != songs:
+                    raise self._other_library(
+                        f"{total} songs expected, "
+                        f"{page.reported_total} listed"
+                    )
+
+    def _expected_songs(self):
+        """Pages of the saved library, spread from its first song to its last."""
+        library = MusicLibrary(self._catalogue_path, readonly=True)
+        try:
+            query = library.query_for(self._profile_key)
+            total = query.stats().track_count
+            last = max(0, (total - 1) // 6)
+            pages = sorted({
+                round(last * step / (CHECKED_PAGES - 1))
+                for step in range(CHECKED_PAGES)
+            })
+            return total, [
+                (page * 6, [
+                    (track.device_track_id, track.title, track.artist)
+                    for track in query.tracks(limit=6, offset=page * 6).items
+                ])
+                for page in pages
+            ]
+        finally:
+            library.close()
+
+    @staticmethod
+    def _other_library(detail) -> ScanError:
+        return ScanError(
+            "different_library",
+            "The SR11 at that address does not hold the same music as your "
+            "library. If you have added or removed music, scan it again. If "
+            "this is a different SR11, scanning it replaces the library in "
+            "Tonearm.", detail,
+        )
+
+    def _move(self, host) -> dict:
+        library = MusicLibrary(self._catalogue_path)
+        try:
+            library.store.ensure_device(DeviceProfile(
+                profile_key=self._profile_key, host=host, port=self._port,
+            ))
+        finally:
+            library.close()
+        return {"state": "finished", "host": host}
+
+    # --- saving a scan -------------------------------------------------
 
     def _publish(self, snapshot, duplicates, host) -> dict:
         library = MusicLibrary(self._catalogue_path)

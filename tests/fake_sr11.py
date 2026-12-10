@@ -8,11 +8,25 @@ to try the app's Scan screen:
 """
 import argparse
 import json
+import socket
 import socketserver
 import threading
 import time
 
+from tonearm.discovery import ANNOUNCEMENT, GROUP, PORT
 from tonearm.protocol import Frame, FrameDecoder
+
+
+def announce(stop, *, port=PORT, every=2.0):
+    """Announce a pretend SR11 from 127.0.0.1, to this Mac only."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF,
+                        socket.inet_aton("127.0.0.1"))
+        sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 0)
+        while True:
+            sock.sendto(ANNOUNCEMENT, (GROUP, port))
+            if stop.wait(every):
+                return
 
 
 def invented_library(songs=60, *, repeated_album=False):
@@ -145,7 +159,7 @@ def main():
     with FakeSR11(args.songs, port=args.port, delay=args.delay,
                   repeated_album=args.repeated_album):
         print(f"Pretend SR11 at 127.0.0.1:{args.port}", flush=True)
-        threading.Event().wait()
+        announce(threading.Event())
 
 
 if __name__ == "__main__":

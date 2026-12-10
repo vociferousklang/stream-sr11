@@ -44,13 +44,19 @@ not install or open it. The app is not notarized by Apple.
 
 ## Read your music library
 
-Open the app, enter your SR11's address and choose **Read My Music**. This only
+Open the app and choose **Find My SR11**. The app listens for the SR11 on your
+network; you can also type its address. If macOS asks about your local network,
+choose **Allow**. Then choose **Read My Music**. This only
 reads the music lists; it does not play or change anything. A few thousand songs
 take several minutes. Nothing is saved until the whole list has been read, so a
 scan that is cancelled or interrupted leaves your library as it was.
 
 After adding or removing music, choose **Library > Scan SR11 Again**. Disconnect
 first: the SR11 takes one connection at a time.
+
+If your router gives the SR11 a new address, choose **Library > Find My SR11**.
+The app compares some songs to check that it is the same SR11, so no new scan is
+needed. The app keeps one SR11's library at a time.
 
 If two albums have exactly the same name, the SR11 cannot tell them apart, and
 the app shows their songs together.
@@ -68,7 +74,7 @@ cd macos && swift test
 ```
 
 To try scanning without an SR11, start a pretend one with an invented library
-and enter `127.0.0.1` in the app:
+and choose `127.0.0.1` in the app. It is announced on this Mac only:
 
 ```bash
 macos/vendor/python/bin/python3 -B -m tests.fake_sr11 --songs 3000 --delay 0.02

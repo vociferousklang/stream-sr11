@@ -48,4 +48,17 @@ final class LibraryScanTests: XCTestCase {
         XCTAssertEqual(failed.message, "No music.")
         XCTAssertNil(failed.summary)
     }
+
+    func testAddressCheckIsToldApartFromAScan() throws {
+        let check = try status(#"{"state":"finished","task":"address","host":"192.168.1.60"}"#)
+        XCTAssertEqual(check.task, .address)
+        XCTAssertNil(check.summary)
+    }
+
+    func testSearchResult() throws {
+        let found = try JSONDecoder().decode(
+            SR11Search.self, from: Data(#"{"addresses":["192.168.1.60"],"problem":null}"#.utf8)
+        )
+        XCTAssertEqual(found.addresses, ["192.168.1.60"])
+    }
 }

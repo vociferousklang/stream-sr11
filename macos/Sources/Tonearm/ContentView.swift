@@ -45,10 +45,15 @@ struct ContentView: View {
             UncertaintyResolutionSheet()
                 .environmentObject(model)
         }
-        .sheet(isPresented: $model.showScanSheet) {
-            LibraryScanView(firstScan: false) { model.showScanSheet = false }
-                .environmentObject(model)
-                .frame(width: 540, height: 420)
+        .sheet(item: $model.deviceSheet) { sheet in
+            Group {
+                switch sheet {
+                case .scan: LibraryScanView { model.deviceSheet = nil }
+                case .find: FindSR11View { model.deviceSheet = nil }
+                }
+            }
+            .environmentObject(model)
+            .frame(width: 540, height: 480)
         }
         .alert(
             "Could not quit",
@@ -79,7 +84,7 @@ struct ContentView: View {
     @ViewBuilder
     private var detail: some View {
         if model.isBackendReady, model.hasNoLibrary {
-            LibraryScanView(firstScan: true)
+            SetupView()
         } else if model.isBackendReady {
             NavigationStack(path: $model.navigationPath) {
                 SectionRootView(section: model.section)

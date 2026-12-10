@@ -34,6 +34,7 @@ struct ConnectionControl: View {
                     Button("Reconnect") {
                         Task { await model.connect() }
                     }
+                    Button("Find My SR11…") { model.deviceSheet = .find }
                 }
                 Button("Restart Backend") {
                     model.restartBackend()
@@ -51,7 +52,10 @@ struct ConnectionControl: View {
             } label: {
                 Label("Connect", systemImage: "bolt.horizontal.circle")
             }
-            .help("Connect to the SR11 using the address in Settings")
+            .disabled(model.hasNoLibrary)
+            .help(model.hasNoLibrary
+                  ? "Read the music on your SR11 first"
+                  : "Connect to the SR11 using the address in Settings")
         }
     }
 }

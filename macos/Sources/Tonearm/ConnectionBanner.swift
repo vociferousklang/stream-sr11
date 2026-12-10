@@ -65,6 +65,8 @@ struct ConnectionBanner: View {
                     Task { await model.connect() }
                 }
                 .controlSize(.small)
+                Button("Find SR11…") { model.deviceSheet = .find }
+                    .controlSize(.small)
             }
             Button("Restart Backend") { model.restartBackend() }
                 .controlSize(.small)

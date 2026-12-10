@@ -127,7 +127,20 @@ final class AppModel: ObservableObject {
     @Published private(set) var scanStatus: LibraryScanStatus?
     /// Why a scan could not be started; a scan's own outcome is in its status.
     @Published private(set) var scanMessage: String?
-    @Published var showScanSheet = false
+    @Published var deviceSheet: DeviceSheet?
+    /// Address to offer when the scan sheet opens next.
+    var scanAddress: String?
+    @Published private(set) var finder: Finder = .idle
+
+    enum DeviceSheet: String, Identifiable {
+        case scan, find
+        var id: String { rawValue }
+    }
+
+    enum Finder: Equatable {
+        case idle, looking, nothing
+        case found([String])
+    }
     @Published var albums: [AlbumSummary] = []
     /// Genre group shown on the Albums page; nil shows every album.
     @Published var albumGenre: String?
@@ -363,6 +376,7 @@ final class AppModel: ObservableObject {
         scanPollTask = nil
         scanStatus = nil
         scanMessage = nil
+        finder = .idle
         connectionRequestID = UUID()
         stopPlaybackPolling()
         searchTask?.cancel()
@@ -466,6 +480,30 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Why `canScan` is false, for the person waiting.
+    var deviceBusyReason: String {
+        if scanStatus?.isRunning == true {
+            return "Tonearm is already reading from the SR11."
+        }
+        return "Disconnect from the SR11 first. It takes one connection at a time."
+    }
+
+    /// Listens for SR11s on the network. Nothing is sent to them.
+    func findSR11() async {
+        guard let api, finder != .looking else { return }
+        let session = backendSession
+        finder = .looking
+        let search = try? await api.findSR11()
+        guard session == backendSession else { return }
+        let addresses = search?.addresses ?? []
+        finder = addresses.isEmpty ? .nothing : .found(addresses)
+    }
+
+    func forgetScanOutcome() {
+        scanMessage = nil
+        if scanStatus?.isRunning != true { scanStatus = nil }
+    }
+
     func refreshScanStatus() async {
         guard let api else { return }
         let session = backendSession
@@ -476,11 +514,21 @@ final class AppModel: ObservableObject {
     }
 
     func startScan(host: String) async {
+        await startDeviceWork { try await $0.startScan(host: host) }
+    }
+
+    func checkAddress(_ host: String) async {
+        await startDeviceWork { try await $0.checkAddress(host: host) }
+    }
+
+    private func startDeviceWork(
+        _ start: (TonearmAPIClient) async throws -> LibraryScanStatus
+    ) async {
         guard let api, canScan else { return }
         let session = backendSession
         scanMessage = nil
         do {
-            let status = try await api.startScan(host: host)
+            let status = try await start(api)
             guard session == backendSession else { return }
             scanStatus = status
             followScan(api)
@@ -528,10 +576,14 @@ final class AppModel: ObservableObject {
             configuration.sr11Host = host
             configuration.save()
         }
-        if hasNoLibrary {
+        if status.task == .address {
+            hostHint = status.host
+            // An earlier failure was about the old address.
+            if case .error = connectionState { connectionState = .disconnected }
+        } else if hasNoLibrary {
             await loadInitial(api)
             // The scan screen has just gone; keep its one explanation visible.
-            if status.repeatedNamesNote != nil { showScanSheet = true }
+            if status.repeatedNamesNote != nil { deviceSheet = .scan }
         } else {
             await refresh()
         }

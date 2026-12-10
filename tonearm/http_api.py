@@ -37,6 +37,7 @@ from .enrichment import (
     EnrichmentJobManager,
     EnrichmentUnavailable,
 )
+from .discovery import FinderBusy
 from .library_scan import ScanBusy
 from .library_store import LibraryNotFoundError
 from .queue import (
@@ -699,7 +700,11 @@ class _Handler(BaseHTTPRequestHandler):
         if path.startswith("/v1/local/user/"):
             self._route_user_post(path)
             return
-        if path in ("/v1/local/scan", "/v1/local/scan/cancel"):
+        if path == "/v1/local/find":
+            self._route_find_post()
+            return
+        if path in ("/v1/local/scan", "/v1/local/scan/cancel",
+                    "/v1/local/scan/address"):
             self._route_scan_post(path)
             return
         if path.startswith("/v1/local/"):
@@ -1071,6 +1076,20 @@ class _Handler(BaseHTTPRequestHandler):
             )
         return scanner
 
+    def _route_find_post(self):
+        """Listen for SR11s; takes up to about 30 seconds, sends nothing."""
+        finder = self.server.api.finder
+        self._read_json()
+        if finder is None:
+            raise APIError(
+                503, "find_unavailable", "looking for an SR11 is not available",
+            )
+        try:
+            result = finder.find()
+        except FinderBusy as exc:
+            raise APIError(409, "find_busy", str(exc)) from exc
+        self._send_json(200, result)
+
     def _route_scan_post(self, path):
         scanner = self._scanner()
         body = self._read_json()
@@ -1079,7 +1098,10 @@ class _Handler(BaseHTTPRequestHandler):
             return
         host = _optional_string(body, "host")
         try:
-            status = scanner.start(host)
+            if path.endswith("/address"):
+                status = scanner.check_address(host)
+            else:
+                status = scanner.start(host)
         except ScanBusy as exc:
             raise APIError(409, "scan_busy", str(exc)) from exc
         except Exception as exc:
@@ -1726,7 +1748,7 @@ class LocalHTTPAPI:
                  config: HTTPAPIConfig = HTTPAPIConfig(),
                  cached_library=None, enrichment=None,
                  enrichment_jobs=None, queue=None, user_library=None,
-                 scanner=None):
+                 scanner=None, finder=None):
         if service is None and cached_library is None:
             raise ValueError("a service or cached library is required")
         if service is not None:
@@ -1754,6 +1776,7 @@ class LocalHTTPAPI:
         self.queue = queue
         self.user_library = user_library
         self.scanner = scanner
+        self.finder = finder
         self.shutdown_error = None
         self.config = config
         self.token = config.token or secrets.token_urlsafe(32)

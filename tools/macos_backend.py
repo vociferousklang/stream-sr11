@@ -25,6 +25,7 @@ from tonearm.device_folder import (  # noqa: E402
     DEFAULT_DEVICE_ID,
     DeviceFolder,
 )
+from tonearm.discovery import DeviceFinder  # noqa: E402
 from tonearm.enrichment import (  # noqa: E402
     ArtworkEnrichmentService,
     EnrichmentJobManager,
@@ -138,8 +139,8 @@ def main(argv=None):
             ) from exc
         if requested != recorded_ip:
             raise ValueError(
-                "the address in Settings is not the SR11 this library was "
-                "scanned from; scan the library again at the new address"
+                "Your SR11 had a different address when its music was read; "
+                "choose Library > Find My SR11 to use the new one"
             )
 
     controller = LivePlaybackController(
@@ -200,6 +201,7 @@ def main(argv=None):
         queue=queue,
         user_library=user_library,
         scanner=None if offline_only else scanner,
+        finder=None if offline_only else DeviceFinder(),
     )
     stop = threading.Event()
 

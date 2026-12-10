@@ -58,7 +58,7 @@ struct SettingsView: View {
                         TextField("12100", value: $configuration.sr11Port, format: .number)
                             .textFieldStyle(.roundedBorder)
                     }
-                    Text("The address must match the SR11 whose library was scanned. Browsing stays offline until you press Connect.")
+                    Text("If your SR11's address has changed, choose Library > Find My SR11 instead of typing it here. Browsing stays offline until you press Connect.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

@@ -1,9 +1,21 @@
 import Foundation
 
+/// SR11s heard announcing themselves on this Mac's networks.
+public struct SR11Search: Codable, Equatable, Sendable {
+    public let addresses: [String]
+    /// Why listening was not possible, if it was not.
+    public let problem: String?
+}
+
 /// What the helper reports about scanning the SR11's music list.
 public struct LibraryScanStatus: Codable, Equatable, Sendable {
     public enum State: String, Codable, Sendable {
         case idle, running, finished, cancelled, failed
+    }
+
+    /// What the SR11 was read for.
+    public enum Work: String, Codable, Sendable {
+        case scan, address
     }
 
     public struct RepeatedName: Codable, Equatable, Sendable {
@@ -19,6 +31,7 @@ public struct LibraryScanStatus: Codable, Equatable, Sendable {
     }
 
     public let state: State
+    public let task: Work?
     public let host: String?
     public let phase: String?
     public let fraction: Double?

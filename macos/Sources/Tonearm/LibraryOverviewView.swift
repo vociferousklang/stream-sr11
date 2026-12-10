@@ -279,7 +279,7 @@ struct LibraryOverviewView: View {
                     Task { await model.refresh() }
                 }
                 Button("Scan SR11 Again…") {
-                    model.showScanSheet = true
+                    model.deviceSheet = .scan
                 }
                 Button("Restart Backend") {
                     model.restartBackend()

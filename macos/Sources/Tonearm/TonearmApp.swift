@@ -30,7 +30,11 @@ struct TonearmApp: App {
                 }
                 .keyboardShortcut("r")
                 Button("Scan SR11 Again…") {
-                    model.showScanSheet = true
+                    model.deviceSheet = .scan
+                }
+                .disabled(!model.isBackendReady || model.hasNoLibrary)
+                Button("Find My SR11…") {
+                    model.deviceSheet = .find
                 }
                 .disabled(!model.isBackendReady || model.hasNoLibrary)
                 Button("Restart Backend") {
