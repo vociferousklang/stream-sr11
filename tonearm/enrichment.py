@@ -23,7 +23,6 @@ from .artwork import (
     ArtworkValidationError,
     album_key,
 )
-from .itunes import ITunesClient
 from .metadata import (
     ArtworkUnavailable,
     CoverArtClient,
@@ -48,6 +47,8 @@ from .metadata import (
     candidates_from_release_search,
     candidate_from_release_lookup,
     decide_match,
+    normalize_compare_text,
+    score_candidate,
 )
 
 
@@ -167,10 +168,8 @@ class ArtworkEnrichmentService:
                  monotonic: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], None] = time.sleep,
                  max_throttle_attempts: int = 3,
-                 busy_cooldown_seconds: float = 10.0,
-                 interactive_wait_budget: float = 45.0,
-                 apple=None,
-                 apple_enabled: bool = False,
+                 busy_cooldown_seconds: float = 3.0,
+                 interactive_wait_budget: float = 20.0,
                  backoff_base_seconds: float = 2.0,
                  backoff_max_seconds: float = 300.0,
                  max_image_bytes: int = 12 * 1024 * 1024):
@@ -224,15 +223,6 @@ class ArtworkEnrichmentService:
             cooldown=self.cooldown,
             max_bytes=max_image_bytes,
         )
-        # Apple's iTunes catalogue is a second, opt-in source used only by
-        # the owner's own searches; its matches always need confirmation.
-        if apple is None and apple_enabled:
-            apple = ITunesClient(
-                user_agent=user_agent, cache=self._cache,
-                maintainer_contact=maintainer_contact,
-                max_bytes=max_image_bytes,
-            )
-        self.apple = apple
 
     # --- lifecycle -----------------------------------------------------
 
@@ -341,7 +331,8 @@ class ArtworkEnrichmentService:
     def find_candidates(self, album_id: int, *,
                         title: Optional[str] = None,
                         artist: Optional[str] = None,
-                        track_title_fallback: bool = True) -> AlbumMatch:
+                        track_title_fallback: bool = True,
+                        deadline: Optional[float] = None) -> AlbumMatch:
         """Search MusicBrainz for one album.
 
         ``title``/``artist`` let the owner search with their own terms (the
@@ -350,6 +341,11 @@ class ArtworkEnrichmentService:
         the artist's name, or whose title search finds nothing usable, are
         searched by their track titles; those matches are review-only.
         Releases the owner rejected for this album are never offered again.
+
+        ``deadline`` (monotonic seconds) is for the owner's own searches,
+        where every match is confirmed by hand: once something was found, a
+        later failure or the passing of the deadline ends the search with
+        what is there instead of losing it.
         """
         album, _ = self._catalogue_album(album_id)
         rejected = self._rejected_ids(album_id)
@@ -375,7 +371,9 @@ class ArtworkEnrichmentService:
             and album_named_after_artist(album.name, artists)
         )
 
-        match = self._find_by_title(search_album, query_artist, rejected)
+        match = self._find_by_title(
+            search_album, query_artist, rejected, deadline=deadline,
+        )
         if named_after_artist and match.decision == "accepted":
             # A self-titled album ("Calm Harbour", "1984") is a real title,
             # but a tag that merely repeats the artist can also hide a
@@ -394,7 +392,16 @@ class ArtworkEnrichmentService:
         if not (named_after_artist or track_title_fallback):
             return match
 
-        by_tracks = self._find_by_track_titles(album, query_artist, rejected)
+        if match.best is not None and self._past(deadline):
+            return match
+        try:
+            by_tracks = self._find_by_track_titles(
+                album, query_artist, rejected, deadline=deadline,
+            )
+        except (ProviderThrottled, ProviderUnavailable):
+            if deadline is None or match.best is None:
+                raise
+            return match
         if by_tracks.best is None:
             return match
         if by_tracks.decision == "review" or match.best is None:
@@ -414,160 +421,66 @@ class ArtworkEnrichmentService:
 
     def search_album(self, album_id: int, *, title: Optional[str] = None,
                      artist: Optional[str] = None) -> AlbumMatch:
-        """``find_candidates`` for the app: waits out short busy periods.
+        """``find_candidates`` for the app, which never waits long.
 
-        A MusicBrainz "busy" reply pauses the provider briefly.  Rather than
-        failing the owner's search, wait (within ``interactive_wait_budget``)
-        and try again; requests that already succeeded come from the cache.
+        A busy or failing MusicBrainz is tried again within
+        ``interactive_wait_budget``; requests that already succeeded come
+        from the cache, and results already found are kept.
         """
-        if self.apple is None:
-            return self._with_busy_retry(
-                lambda: self.find_candidates(album_id, title=title, artist=artist)
-            )
-        musicbrainz_error = None
-        try:
-            match = self._with_busy_retry(
-                lambda: self.find_candidates(
-                    album_id, title=title, artist=artist,
-                ),
-                budget=min(self.interactive_wait_budget, 15.0),
-            )
-        except (ProviderThrottled, ProviderUnavailable, MetadataError) as exc:
-            match = None
-            musicbrainz_error = exc
-        if match is not None and match.decision == "accepted":
-            return match
-        try:
-            apple_match = self._find_on_apple(album_id, title=title, artist=artist)
-        except (ProviderThrottled, ProviderUnavailable, MetadataError):
-            if match is None:
-                raise musicbrainz_error
-            return match
-        if match is None:
-            if apple_match.best is None and musicbrainz_error is not None:
-                raise musicbrainz_error
-            note = (
-                "MusicBrainz is busy; showing results from Apple"
-                if musicbrainz_error is not None else None
-            )
-            return replace(
-                apple_match,
-                warnings=apple_match.warnings + ((note,) if note else ()),
-            )
-        return _merge_matches(match, apple_match, self.review_threshold)
+        deadline = self._monotonic() + self.interactive_wait_budget
+        return self._with_busy_retry(
+            lambda: self.find_candidates(
+                album_id, title=title, artist=artist, deadline=deadline,
+            ),
+            deadline=deadline,
+        )
 
     def apply_album_candidate(self, album_id: int, candidate_id: str, *,
                               title: Optional[str] = None,
                               artist: Optional[str] = None
                               ) -> AlbumEnrichmentResult:
+        deadline = self._monotonic() + self.interactive_wait_budget
+
         def run():
-            match = None
-            if candidate_id.startswith("itunes:"):
-                match = self.search_album(album_id, title=title, artist=artist)
+            match = self.find_candidates(
+                album_id, title=title, artist=artist, deadline=deadline,
+            )
             return self.apply_candidate(
                 album_id, candidate_id, match=match, title=title, artist=artist,
             )
-        return self._with_busy_retry(run)
+        return self._with_busy_retry(run, deadline=deadline)
 
-    def _find_on_apple(self, album_id: int, *, title: Optional[str] = None,
-                       artist: Optional[str] = None) -> AlbumMatch:
-        """Apple candidates for one album; always review-only."""
-        album, _ = self._catalogue_album(album_id)
-        rejected = self._rejected_ids(album_id)
-        query_artist = (artist or "").strip() or self._query_artist(album)
-        search_album = album
-        if (title or "").strip():
-            search_album = replace(search_album, name=title.strip())
-        if (artist or "").strip():
-            search_album = replace(search_album, album_artists=(artist.strip(),))
-        named = (
-            not (title or "").strip()
-            and album_named_after_artist(
-                album.name, album.album_artists + album.track_artists,
-            )
-        )
-        if named:
-            sample = sample_track_titles(album.track_titles, self.track_title_samples)
-            hits: dict[str, dict] = {}
-            for track_title in sample:
-                for candidate in self.apple.search_songs(track_title, query_artist):
-                    if self._is_rejected(candidate, rejected):
-                        continue
-                    entry = hits.setdefault(
-                        candidate.mbid, {"titles": set(), "candidate": candidate},
-                    )
-                    entry["titles"].add(track_title)
-            ranked = sorted(
-                hits.values(),
-                key=lambda entry: (-len(entry["titles"]), entry["candidate"].mbid),
-            )[: self.lookup_limit]
-            scored = []
-            for index, entry in enumerate(ranked):
-                candidate = entry["candidate"]
-                if index < 2 and len(entry["titles"]) >= 2:
-                    candidate = self.apple.album_tracks(candidate)
-                scored.append(ScoredCandidate(candidate, score_track_title_candidate(
-                    album, candidate,
-                    sampled=len(sample), found=len(entry["titles"]),
-                )))
-            return decide_track_title_match(
-                album, scored, sampled=len(sample),
-                review_threshold=self.review_threshold,
-            )
+    def _past(self, deadline: Optional[float]) -> bool:
+        return deadline is not None and self._monotonic() >= deadline
 
-        candidates = [
-            c for c in self.apple.search_albums(
-                clean_album_search_title(search_album.name), query_artist,
-                limit=self.lookup_limit,
-            )
-            if not self._is_rejected(c, rejected)
-        ]
-        candidates.sort(
-            key=lambda c: _preliminary_score(search_album, c), reverse=True,
-        )
-        refined = [
-            self.apple.album_tracks(c) if index < 2 else c
-            for index, c in enumerate(candidates)
-        ]
-        match = decide_match(
-            search_album, refined,
-            accept_threshold=self.accept_threshold,
-            review_threshold=self.review_threshold,
-            margin=self.margin,
-        )
-        if match.decision == "accepted":
-            match = replace(
-                match, decision="review",
-                reasons=match.reasons + (
-                    "covers from Apple always need your confirmation",
-                ),
-            )
-        return match
-
-    def _with_busy_retry(self, action, *, budget: Optional[float] = None):
-        budget = self.interactive_wait_budget if budget is None else budget
+    def _with_busy_retry(self, action, *, deadline: Optional[float] = None):
+        budget = self.interactive_wait_budget
         waited = 0.0
+
+        def pause(retry_after) -> bool:
+            nonlocal waited
+            wait = max(float(retry_after or 0.0), self.cooldown.remaining(), 1.0)
+            if waited + wait > budget or (
+                deadline is not None and self._monotonic() + wait > deadline
+            ):
+                return False
+            self._sleep(wait)
+            waited += wait
+            return True
+
         while True:
             try:
                 result = action()
-            except ProviderThrottled as exc:
-                wait = max(float(exc.retry_after or 0.0), self.cooldown.remaining())
-                wait = max(wait, 1.0)
-                if waited + wait > budget:
+            except (ProviderThrottled, ProviderUnavailable) as exc:
+                if not pause(exc.retry_after):
                     raise
-                self._sleep(wait)
-                waited += wait
                 continue
             if (
                 isinstance(result, AlbumEnrichmentResult)
                 and result.provider_outage
-                and result.failure_kind in ("rate_limited", "service_unavailable", "cooldown")
+                and pause(result.retry_after)
             ):
-                wait = max(float(result.retry_after or 0.0), self.cooldown.remaining(), 1.0)
-                if waited + wait <= budget:
-                    self._sleep(wait)
-                    waited += wait
-                    continue
+                continue
             return result
 
     def _rejected_ids(self, album_id: int) -> frozenset:
@@ -588,20 +501,14 @@ class ArtworkEnrichmentService:
         )
 
     def _find_by_title(self, album: CatalogueAlbum, artist: Optional[str],
-                       rejected: frozenset) -> AlbumMatch:
+                       rejected: frozenset, *,
+                       deadline: Optional[float] = None) -> AlbumMatch:
         query_title = clean_album_search_title(album.name)
         releases = self.provider.search_releases(
             query_title, artist, limit=self.lookup_limit,
         )
-        groups = self.provider.search_release_groups(
-            query_title, artist, limit=self.lookup_limit,
-        )
-        candidates = (
-            candidates_from_release_search(releases)
-            + candidates_from_release_group_search(groups)
-        )
-        candidates = [
-            c for c in _dedupe_candidates(candidates)
+        release_candidates = [
+            c for c in _dedupe_candidates(candidates_from_release_search(releases))
             if not self._is_rejected(c, rejected)
         ]
 
@@ -609,15 +516,19 @@ class ArtworkEnrichmentService:
         # lookup is only made when the search result is plausible, which keeps
         # the request budget small and polite.
         refined: list[ProviderCandidate] = []
-        release_candidates = [
-            c for c in candidates if c.match_type == "release"
-        ]
         release_candidates.sort(
             key=lambda c: _preliminary_score(album, c), reverse=True,
         )
         looked_up = 0
+        confirmed = None
         for candidate in release_candidates:
-            if looked_up >= self.detail_lookup_limit:
+            # Once a release is confirmed, other editions of it need no track
+            # list; a differently named one does, to notice a close rival.
+            if (
+                looked_up >= self.detail_lookup_limit
+                or self._past(deadline)
+                or (confirmed and _same_identity(confirmed, candidate))
+            ):
                 refined.append(candidate)
                 continue
             if (
@@ -635,9 +546,24 @@ class ArtworkEnrichmentService:
             detailed = candidate_from_release_lookup(payload, candidate)
             refined.append(detailed or candidate)
             looked_up += 1
-        refined.extend(
-            c for c in candidates if c.match_type != "release"
-        )
+            if confirmed is None and detailed is not None \
+                    and _track_list_confirms(album, detailed):
+                confirmed = detailed
+        # Release groups only help when no release was confirmed by its track
+        # list, so a clear match costs two requests instead of five.
+        if not confirmed and not (refined and self._past(deadline)):
+            try:
+                groups = self.provider.search_release_groups(
+                    query_title, artist, limit=self.lookup_limit,
+                )
+            except (ProviderUnavailable, ProviderThrottled):
+                if deadline is None or not refined:
+                    raise
+                groups = []
+            refined.extend(
+                c for c in candidates_from_release_group_search(groups)
+                if not self._is_rejected(c, rejected)
+            )
 
         return decide_match(
             album, _dedupe_candidates(refined),
@@ -648,7 +574,8 @@ class ArtworkEnrichmentService:
 
     def _find_by_track_titles(self, album: CatalogueAlbum,
                               artist: Optional[str],
-                              rejected: frozenset) -> AlbumMatch:
+                              rejected: frozenset, *,
+                              deadline: Optional[float] = None) -> AlbumMatch:
         sample = sample_track_titles(album.track_titles, self.track_title_samples)
         if not sample:
             return decide_track_title_match(album, (), sampled=0)
@@ -657,9 +584,16 @@ class ArtworkEnrichmentService:
             return decide_track_title_match(album, (), sampled=0)
         groups: dict[str, dict] = {}
         for track_title in sample:
-            recordings = search_recordings(
-                track_title, artist, limit=25,
-            )
+            if groups and self._past(deadline):
+                break
+            try:
+                recordings = search_recordings(
+                    track_title, artist, limit=25,
+                )
+            except (ProviderUnavailable, ProviderThrottled):
+                if deadline is None or not groups:
+                    raise
+                break
             for hit in releases_from_recording_search(recordings):
                 if self._is_rejected(hit.candidate, rejected):
                     continue
@@ -698,7 +632,11 @@ class ArtworkEnrichmentService:
         looked_up = 0
         for entry in ranked:
             candidate = representative(entry)
-            if looked_up < self.detail_lookup_limit and len(entry["titles"]) >= 2:
+            if (
+                looked_up < self.detail_lookup_limit
+                and len(entry["titles"]) >= 2
+                and not self._past(deadline)
+            ):
                 try:
                     payload = self.provider.lookup_release(candidate.mbid)
                 except (ProviderUnavailable, ProviderThrottled, MetadataError):
@@ -721,17 +659,6 @@ class ArtworkEnrichmentService:
     def _download_for_candidate(self, candidate: ProviderCandidate, *,
                                 prefer_release_group: bool = False
                                 ) -> tuple[bytes, str, str, str, str]:
-        if candidate.provider == "itunes":
-            if self.apple is None:
-                raise ArtworkUnavailable("Apple covers are not enabled")
-            data, content_type, url = self.apple.front_image(candidate)
-            if len(data) > self.max_image_bytes:
-                raise ArtworkUnavailable("downloaded artwork exceeds the size limit")
-            if content_type and not content_type.lower().startswith("image/"):
-                raise ArtworkUnavailable(
-                    f"downloaded content is not an image ({content_type})"
-                )
-            return data, content_type, url, "album", candidate.mbid
         group_id = (
             candidate.mbid
             if candidate.match_type == "release_group"
@@ -819,8 +746,7 @@ class ArtworkEnrichmentService:
                 message=str(exc), failure_kind="provider_error",
             )
 
-        is_apple = candidate.provider == "itunes"
-        source = "itunes" if is_apple else "coverartarchive"
+        source = "coverartarchive"
         provenance = (
             f"{source}:{used_type}:{used_mbid};"
             f"candidate={candidate.match_type}:{candidate.mbid};"
@@ -875,12 +801,11 @@ class ArtworkEnrichmentService:
                 label=candidate.label,
                 musicbrainz_release_id=(
                     candidate.mbid
-                    if candidate.match_type == "release" and not is_apple
+                    if candidate.match_type == "release"
                     else None
                 ),
                 musicbrainz_release_group_id=(
-                    None if is_apple
-                    else candidate.release_group_id
+                    candidate.release_group_id
                     if candidate.match_type == "release"
                     else candidate.mbid
                 ),
@@ -903,7 +828,6 @@ class ArtworkEnrichmentService:
             match_type=used_type, mbid=used_mbid,
             artwork_imported=True,
             message=(
-                "imported the cover from Apple" if is_apple else
                 f"imported {used_type} artwork from Cover Art Archive"
                 f" ({url})"
             ),
@@ -1083,14 +1007,13 @@ class ArtworkEnrichmentService:
         )
         enrichment = store.get_album_enrichment(key)
         online = asset is not None and (asset.source or "") == "coverartarchive"
-        from_apple = asset is not None and (asset.source or "") == "itunes"
         return {
             "album_id": album_id,
             "album_name": album.name,
             "artwork_available": asset is not None,
             "artwork_source": asset.source if asset is not None else None,
             "artwork_from_musicbrainz": online,
-            "artwork_online": online or from_apple,
+            "artwork_online": online,
             "musicbrainz_release_id": (
                 enrichment.musicbrainz_release_id if enrichment else None
             ),
@@ -1127,8 +1050,6 @@ class ArtworkEnrichmentService:
                     enrichment.musicbrainz_release_id,
                     enrichment.musicbrainz_release_group_id,
                 ]
-            if enrichment is not None and enrichment.source == "itunes":
-                ids.append(_apple_id(enrichment.artwork_provenance))
             ids = [value for value in ids if value]
             if not ids:
                 raise EnrichmentError(
@@ -1155,12 +1076,11 @@ class ArtworkEnrichmentService:
         album, _ = self._catalogue_album(album_id)
         parts = (candidate_id or "").split(":")
         if (
-            len(parts) != 3 or parts[0] not in ("musicbrainz", "itunes")
+            len(parts) != 3 or parts[0] != "musicbrainz"
             or not parts[2]
         ):
             raise ValueError(
-                "candidate_id must look like musicbrainz:<type>:<id> "
-                "or itunes:album:<id>"
+                "candidate_id must look like musicbrainz:<type>:<id>"
             )
         ids = [parts[2]]
         if release_group_id:
@@ -1408,51 +1328,26 @@ class ArtworkEnrichmentService:
         return coverage
 
 
-def _apple_id(provenance: Optional[str]) -> Optional[str]:
-    """Collection id from provenance such as 'itunes:album:123;...'."""
-    head = (provenance or "").split(";", 1)[0].split(":")
-    if len(head) == 3 and head[0] == "itunes" and head[2]:
-        return head[2]
-    return None
+def _preliminary_score(album: CatalogueAlbum, candidate: ProviderCandidate) -> float:
+    return score_candidate(album, candidate).total
 
 
-def _merge_matches(musicbrainz: AlbumMatch, apple: AlbumMatch,
-                   review_threshold: float) -> AlbumMatch:
-    """One review list from both sources, best score first."""
-    items = [
-        item for item in (
-            musicbrainz.best, *musicbrainz.alternatives,
-            apple.best, *apple.alternatives,
-        ) if item is not None
-    ]
-    seen = set()
-    unique = []
-    for item in sorted(items, key=lambda value: value.total, reverse=True):
-        if item.candidate.identity in seen:
-            continue
-        seen.add(item.candidate.identity)
-        unique.append(item)
-    if not unique:
-        return musicbrainz
-    best = unique[0]
-    source = apple if best.candidate.provider == "itunes" else musicbrainz
-    decision = "review" if best.total >= review_threshold else "none"
-    return replace(
-        source,
-        decision=decision,
-        best=best,
-        alternatives=tuple(unique[1:8]),
-        confidence=best.total,
-        reasons=tuple(best.score.reasons) + (
-            ("results from MusicBrainz and Apple; check the cover before using it",)
-        ),
-        warnings=tuple(best.score.warnings),
+def _same_identity(left: ProviderCandidate, right: ProviderCandidate) -> bool:
+    return (
+        normalize_compare_text(left.title) == normalize_compare_text(right.title)
+        and normalize_compare_text(left.artist)
+        == normalize_compare_text(right.artist)
     )
 
 
-def _preliminary_score(album: CatalogueAlbum, candidate: ProviderCandidate) -> float:
-    from .metadata import score_candidate
-    return score_candidate(album, candidate).total
+def _track_list_confirms(album: CatalogueAlbum,
+                         candidate: ProviderCandidate) -> bool:
+    """Title, artist and nearly the whole track list agree."""
+    score = score_candidate(album, candidate)
+    return (
+        score.identity >= 0.95 and score.track_titles >= 0.9
+        and score.track_count >= 0.75
+    )
 
 
 def _dedupe_candidates(candidates: Iterable[ProviderCandidate]

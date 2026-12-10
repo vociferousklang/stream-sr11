@@ -1005,7 +1005,7 @@ final class AppModel: ObservableObject {
         enrichmentResult = nil
         rejectedCandidateIDs = []
         enrichmentSearchTerms = (title, artist)
-        enrichmentMessage = "Searching for a cover for \(album.name)… If MusicBrainz is busy this can take up to a minute."
+        enrichmentMessage = "Searching for a cover for \(album.name)… If MusicBrainz is busy this can take up to half a minute."
         do {
             let match = try await api.findArtwork(
                 albumID: album.id, title: title, artist: artist,

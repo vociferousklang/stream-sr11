@@ -13,6 +13,5 @@ left out. The full licence texts are in the app, under
 
 The exact files and their fingerprints are in `macos/fetch_python.sh`.
 
-Cover-art searches use MusicBrainz, the Cover Art Archive and Apple's iTunes
-Search. Those services and the covers they return have their own terms and
+Cover-art searches use MusicBrainz and the Cover Art Archive. Those services and the covers they return have their own terms and
 owners. Covers are not part of this project.

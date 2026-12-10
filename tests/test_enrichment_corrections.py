@@ -23,6 +23,7 @@ from tonearm.http_api import HTTPAPIConfig, LocalHTTPAPI
 from tonearm.library_engine import MusicLibrary
 from tonearm.metadata import (
     ProviderThrottled,
+    ProviderUnavailable,
     album_named_after_artist,
     artist_compare_text,
     clean_album_search_title,
@@ -486,129 +487,74 @@ class BusyRetryTests(unittest.TestCase):
             service.search_album(self.moanin)
         self.assertEqual(self.sleeps, [10.0, 10.0])
 
+    def test_single_search_retries_a_gateway_timeout(self):
+        provider = BusyProvider(busy_times=1, error=ProviderUnavailable(
+            "MusicBrainz is temporarily unavailable (HTTP 504)",
+            retry_after=3.0, provider="MusicBrainz", http_status=504,
+        ))
+        service = self._service(provider)
+        match = service.search_album(self.moanin)
+        self.assertEqual(match.best.candidate.mbid, "release-moanin")
+        self.assertEqual(self.sleeps, [3.0])
+
+    def test_clear_match_needs_only_two_requests(self):
+        provider = CorrectionProvider()
+        self._service(provider).search_album(self.moanin)
+        self.assertEqual([call[0] for call in provider.calls],
+                         ["search_releases", "lookup_release"])
+
+    def test_owner_search_keeps_results_when_a_later_request_fails(self):
+        provider = CorrectionProvider()
+        provider.details = {}
+
+        def down(*args, **kwargs):
+            raise ProviderUnavailable("down", provider="MusicBrainz")
+        provider.search_release_groups = down
+        provider.search_recordings = down
+        service = self._service(provider)
+        match = service.search_album(self.moanin)
+        self.assertEqual(match.best.candidate.mbid, "release-moanin")
+        self.assertEqual(self.sleeps, [])
+        # A bulk run may import by itself, so it still needs every answer.
+        with self.assertRaises(ProviderUnavailable):
+            service.find_candidates(self.moanin)
+
+    def test_no_new_request_starts_after_the_time_limit(self):
+        provider = CorrectionProvider()
+        provider.details = {}
+        now = [0.0]
+        search = provider.search_releases
+
+        def slow(*args, **kwargs):
+            now[0] += 60.0
+            return search(*args, **kwargs)
+        provider.search_releases = slow
+        service = self._service(provider, monotonic=lambda: now[0])
+        match = service.search_album(self.moanin)
+        self.assertEqual(match.best.candidate.mbid, "release-moanin")
+        self.assertEqual([call[0] for call in provider.calls],
+                         ["search_releases"])
+
 
 class BusyProvider(CorrectionProvider):
     """Answers 'busy' a few times, the way MusicBrainz does under load."""
 
-    def __init__(self, busy_times):
+    def __init__(self, busy_times, error=None):
         super().__init__()
         self.busy_left = busy_times
+        self.error = error
 
     def search_releases(self, album_name, artist=None, *, limit=10):
         if self.busy_left > 0:
             self.busy_left -= 1
+            if self.error is not None:
+                raise self.error
             raise ProviderThrottled(
                 "MusicBrainz is busy", retry_after=10.0,
                 provider="MusicBrainz", http_status=503,
                 failure_kind="service_unavailable",
             )
         return super().search_releases(album_name, artist, limit=limit)
-
-
-class FakeApple:
-    """Stands in for ITunesClient; no network."""
-
-    def __init__(self):
-        self.calls = []
-        from tonearm.itunes import candidate_from_collection
-        self.make = candidate_from_collection
-        self.albums = {
-            "Moanin'": [{
-                "collectionId": 1459438950, "collectionName": "Moanin'",
-                "artistName": "Abe Colley & The Jazz Lantengers",
-                "trackCount": 2, "releaseDate": "1959-01-01T08:00:00Z",
-                "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/a/100x100bb.jpg",
-                "collectionViewUrl": "https://music.apple.com/album/1459438950",
-            }],
-        }
-        self.tracks = {"1459438950": ["Moanin'", "Are You Real"]}
-
-    def search_albums(self, album_name, artist=None, *, limit=10):
-        self.calls.append(("search_albums", album_name, artist))
-        return [self.make(item) for item in self.albums.get(album_name, [])]
-
-    def search_songs(self, track_title, artist=None, *, limit=25):
-        self.calls.append(("search_songs", track_title, artist))
-        return [self.make({
-            "collectionId": 777, "collectionName": "Alan Pike Plays",
-            "artistName": "Alan Pike", "trackCount": 4,
-            "artworkUrl100": "https://is1-ssl.mzstatic.com/x/100x100bb.jpg",
-        })]
-
-    def album_tracks(self, candidate):
-        from dataclasses import replace
-        self.calls.append(("album_tracks", candidate.mbid))
-        titles = self.tracks.get(candidate.mbid, GETZ_TITLES)
-        return replace(candidate, track_titles=tuple(titles))
-
-    def front_image(self, candidate):
-        self.calls.append(("front_image", candidate.mbid))
-        return image_bytes(color=(5, 6, 7)), "image/png", candidate.artwork_url
-
-
-class AppleFallbackTests(CorrectionServiceTests):
-    def setUp(self):
-        super().setUp()
-        self.apple = FakeApple()
-        self.service.apple = self.apple
-
-    def test_apple_artwork_url_is_enlarged(self):
-        from tonearm.itunes import artwork_url
-        self.assertEqual(
-            artwork_url("https://is1-ssl.mzstatic.com/a/b/100x100bb.jpg"),
-            "https://is1-ssl.mzstatic.com/a/b/1200x1200bb.jpg",
-        )
-
-    def test_busy_musicbrainz_falls_back_to_apple_for_review(self):
-        def busy(*args, **kwargs):
-            raise ProviderThrottled(
-                "busy", retry_after=10.0, provider="MusicBrainz",
-                http_status=503, failure_kind="service_unavailable",
-            )
-        self.provider.search_releases = busy
-        self.service._sleep = lambda seconds: None
-        match = self.service.search_album(self.moanin)
-        self.assertEqual(match.best.candidate.provider, "itunes")
-        self.assertEqual(match.decision, "review")
-        self.assertIn("MusicBrainz is busy; showing results from Apple",
-                      match.warnings)
-
-        result = self.service.apply_album_candidate(
-            self.moanin, "itunes:album:1459438950",
-        )
-        self.assertEqual(result.status, "accepted")
-        self.assertTrue(self._has_art(self.moanin))
-        info = self.service.album_lookup_info(self.moanin)
-        self.assertEqual(info["artwork_source"], "itunes")
-        self.assertTrue(info["artwork_online"])
-        self.assertFalse(info["artwork_from_musicbrainz"])
-
-        removed = self.service.remove_artwork(self.moanin, reject=True)
-        self.assertEqual(removed["rejected_ids"], 1)
-        # Apple's only result is now rejected and MusicBrainz is still busy,
-        # so the owner is told MusicBrainz is busy rather than "no match".
-        with self.assertRaises(ProviderThrottled):
-            self.service.search_album(self.moanin)
-
-    def test_strong_musicbrainz_match_does_not_ask_apple(self):
-        match = self.service.search_album(self.moanin)
-        self.assertEqual(match.decision, "accepted")
-        self.assertEqual(self.apple.calls, [])
-
-    def test_weak_musicbrainz_match_is_merged_with_apple_results(self):
-        match = self.service.search_album(self.pike)
-        providers = {
-            item.candidate.provider
-            for item in (match.best, *match.alternatives)
-        }
-        self.assertEqual(providers, {"musicbrainz", "itunes"})
-        self.assertEqual(match.decision, "review")
-        self.assertIn(("search_songs", "A New Hill Is a Blue Hill", "Alan Pike"),
-                      self.apple.calls)
-
-    def test_bulk_never_uses_apple(self):
-        self.service.enrich_missing()
-        self.assertEqual(self.apple.calls, [])
 
 
 class CorrectionAPITests(CorrectionServiceTests):

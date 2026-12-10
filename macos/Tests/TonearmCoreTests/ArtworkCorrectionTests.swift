@@ -94,27 +94,6 @@ final class ArtworkCorrectionTests: XCTestCase {
         XCTAssertEqual(candidate.id, "musicbrainz:release_group:group-1")
     }
 
-    func testAppleCandidateUsesItsOwnSmallCover() throws {
-        let json = """
-        {"provider": "itunes", "match_type": "album", "mbid": "1459438950",
-         "release_group_id": null, "title": "Moanin'", "artist": "Abe Colley",
-         "year": 1959, "release_type": "Album", "country": null, "label": null,
-         "track_count": 7, "source_url": "https://music.apple.com/album/1",
-         "artwork_url": "https://is1-ssl.mzstatic.com/image/thumb/a/1200x1200bb.jpg",
-         "score": {"total": 0.8, "title": 1, "artist": 1, "track_count": 0.5,
-                   "track_titles": 0, "durations": 0, "year": null,
-                   "reasons": [], "warnings": []}}
-        """
-        let candidate = try decoder().decode(
-            EnrichmentCandidate.self, from: Data(json.utf8)
-        )
-        XCTAssertTrue(candidate.isFromApple)
-        XCTAssertEqual(
-            candidate.coverPreviewURL?.absoluteString,
-            "https://is1-ssl.mzstatic.com/image/thumb/a/250x250bb.jpg"
-        )
-    }
-
     func testLookupWithoutOnlineFlagFallsBackToMusicBrainzFlag() throws {
         let info = try decoder().decode(
             AlbumLookupInfo.self, from: Data(lookupJSON.utf8)

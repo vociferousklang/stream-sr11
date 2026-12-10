@@ -299,21 +299,13 @@ public struct EnrichmentCandidate: Codable, Sendable, Equatable, Identifiable {
     public let label: String?
     public let trackCount: Int?
     public let sourceUrl: String?
-    /// Apple candidates carry their own cover URL.
-    public let artworkUrl: String?
     public let score: EnrichmentScore
 
     public var id: String { "\(provider):\(matchType):\(mbid)" }
 
-    public var isFromApple: Bool { provider == "itunes" }
-
     /// Small Cover Art Archive preview (250 px) for choosing between
     /// candidates.  It is only displayed, never saved.
     public var coverPreviewURL: URL? {
-        if let artworkUrl, !artworkUrl.isEmpty {
-            return URL(string: artworkUrl.replacingOccurrences(
-                of: "/1200x1200bb.jpg", with: "/250x250bb.jpg"))
-        }
         let kind = matchType == "release_group" ? "release-group" : "release"
         return URL(string: "https://coverartarchive.org/\(kind)/\(mbid)/front-250")
     }
@@ -379,7 +371,7 @@ public struct AlbumLookupInfo: Codable, Sendable, Equatable {
     public let artworkAvailable: Bool
     public let artworkSource: String?
     public let artworkFromMusicbrainz: Bool
-    /// MusicBrainz or Apple: a cover Tonearm found online.
+    /// A cover Tonearm found online.
     public let artworkOnline: Bool?
 
     public var coverFoundOnline: Bool { artworkOnline ?? artworkFromMusicbrainz }

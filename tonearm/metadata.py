@@ -41,6 +41,9 @@ MUSICBRAINZ_API = "https://musicbrainz.org/ws/2"
 COVER_ART_ARCHIVE = "https://coverartarchive.org"
 MUSICBRAINZ_MIN_INTERVAL = 1.5
 DEFAULT_TIMEOUT = 15.0
+# A MusicBrainz search normally answers in well under a second.  When it is
+# overloaded it can hang until its gateway gives up (HTTP 504), so stop early.
+MUSICBRAINZ_TIMEOUT = 6.0
 DEFAULT_JSON_MAX_BYTES = 4 * 1024 * 1024
 DEFAULT_IMAGE_MAX_BYTES = 12 * 1024 * 1024
 MAX_REDIRECTS = 5
@@ -276,14 +279,22 @@ class _NoRedirect(HTTPRedirectHandler):
 
 
 class RateLimiter:
-    """Thread-safe minimum-interval limiter (MusicBrainz: one per second)."""
+    """Thread-safe minimum-interval limiter (MusicBrainz: one per second).
+
+    ``burst`` lets that many requests go at once after a quiet spell; the
+    long-run average stays one request per ``min_interval``.
+    """
 
     def __init__(self, min_interval: float = MUSICBRAINZ_MIN_INTERVAL, *,
+                 burst: int = 1,
                  clock: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], None] = time.sleep):
         if min_interval < 0:
             raise ValueError("min_interval must be non-negative")
+        if burst < 1:
+            raise ValueError("burst must be at least 1")
         self.min_interval = float(min_interval)
+        self._tolerance = self.min_interval * (int(burst) - 1)
         self._clock = clock
         self._sleep = sleep
         self._next = 0.0
@@ -292,12 +303,16 @@ class RateLimiter:
     def wait(self) -> float:
         with self._lock:
             now = self._clock()
-            delay = max(0.0, self._next - now)
+            delay = max(0.0, self._next - self._tolerance - now)
             if delay:
                 self._sleep(delay)
                 now = self._clock()
-            self._next = now + self.min_interval
+            self._next = max(self._next, now) + self.min_interval
             return delay
+
+    def pause(self, seconds: float) -> None:
+        if seconds > 0:
+            self._sleep(seconds)
 
 
 @dataclass(frozen=True)
@@ -1216,7 +1231,7 @@ class MusicBrainzClient:
                  rate_limiter: Optional[RateLimiter] = None,
                  cache: Optional[ProviderCache] = None,
                  cooldown: Optional[ProviderCooldown] = None,
-                 timeout: float = DEFAULT_TIMEOUT):
+                 timeout: float = MUSICBRAINZ_TIMEOUT):
         self.base_url = base_url.rstrip("/")
         self.user_agent = (
             build_user_agent(maintainer_contact)
@@ -1239,15 +1254,29 @@ class MusicBrainzClient:
                     return json.loads(cached.payload)
                 except ValueError:
                     pass
-        self.cooldown.check("MusicBrainz")
+        # A "busy" pause no longer than the normal gap between requests is
+        # simply waited out; anything longer is reported at once.
+        if self.cooldown.remaining() > self.rate_limiter.min_interval:
+            self.cooldown.check("MusicBrainz")
         self.rate_limiter.wait()
+        self.rate_limiter.pause(self.cooldown.remaining())
         url = f"{self.base_url}{path}?{urlencode(params)}"
-        response = self.transport.get(
-            url, headers={
-                "User-Agent": self.user_agent,
-                "Accept": "application/json",
-            },
-        )
+        try:
+            response = self.transport.get(
+                url, headers={
+                    "User-Agent": self.user_agent,
+                    "Accept": "application/json",
+                },
+            )
+        except ProviderUnavailable as exc:
+            # No answer in time: pause like any other outage so the requests
+            # that would follow do not each wait for their own time-out.
+            wait = self.cooldown.block(None)
+            raise ProviderUnavailable(
+                "MusicBrainz did not answer in time",
+                retry_after=wait, provider="MusicBrainz",
+                failure_kind="temporary_outage",
+            ) from exc
         if response.status in (429, 503):
             wait = self.cooldown.block(response.retry_after)
             kind = "rate_limited" if response.status == 429 else "service_unavailable"

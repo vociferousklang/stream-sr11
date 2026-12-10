@@ -96,7 +96,7 @@ macos/vendor/python/bin/python3 -B -m tests.fake_sr11 --songs 3000 --delay 0.02
 - The app talks to the SR11 directly on your network. It has no accounts,
   analytics or tracking.
 - Looking up cover art sends artist, album and sometimes track names to
-  MusicBrainz, the Cover Art Archive and Apple's iTunes Search.
+  MusicBrainz and the Cover Art Archive.
 - The safety log records commands that were sent to the SR11 but not confirmed,
   so that the app never repeats one blindly. Do not delete it.
 

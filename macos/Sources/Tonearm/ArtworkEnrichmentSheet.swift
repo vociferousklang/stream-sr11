@@ -59,7 +59,7 @@ struct ArtworkEnrichmentSheet: View {
                 runSearch()
             }
         } message: {
-            Text("Tonearm will send the album title, artist and a few track titles to MusicBrainz and, when MusicBrainz is busy or unsure, to Apple's iTunes catalogue, then download the cover you choose. It never sends file paths, device addresses, journals, credentials or your full catalogue, and never contacts the SR11.")
+            Text("Tonearm will send the album title, artist and a few track titles to MusicBrainz, then download the cover you choose from the Cover Art Archive. It never sends file paths, device addresses, journals, credentials or your full catalogue, and never contacts the SR11.")
         }
         .fileImporter(
             isPresented: $isImporting,
@@ -173,7 +173,6 @@ struct ArtworkEnrichmentSheet: View {
     private func coverSourceText(_ lookup: AlbumLookupInfo) -> String {
         switch lookup.artworkSource {
         case "coverartarchive": return "From MusicBrainz / Cover Art Archive."
-        case "itunes": return "From Apple Music."
         case "manual", "user": return "An image you imported."
         case let source?: return "From your music files (\(source))."
         case nil: return "Saved on this Mac."
@@ -205,7 +204,7 @@ struct ArtworkEnrichmentSheet: View {
 
     private var searchPrompt: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Search MusicBrainz (and Apple, if MusicBrainz is busy or unsure) for this album. Change the title or artist if the tags are wrong; your music files and the SR11 are not changed.")
+            Text("Search MusicBrainz for this album. Change the title or artist if the tags are wrong; your music files and the SR11 are not changed.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -358,9 +357,7 @@ struct ArtworkEnrichmentSheet: View {
                 if let type = candidate.releaseType {
                     badge(type)
                 }
-                if candidate.isFromApple {
-                    badge("Apple")
-                } else if candidate.matchType == "release_group" {
+                if candidate.matchType == "release_group" {
                     badge("release group")
                 }
                 if let count = candidate.trackCount {
@@ -401,7 +398,7 @@ struct ArtworkEnrichmentSheet: View {
                 .disabled(model.isEnrichmentRunning)
                 if let url = candidate.sourceUrl,
                    let link = URL(string: url) {
-                    Link(candidate.isFromApple ? "Apple Music" : "MusicBrainz",
+                    Link("MusicBrainz",
                          destination: link)
                         .font(.caption)
                 }

@@ -163,9 +163,6 @@ def main(argv=None):
                 artwork_db.stem + ".metadata-cache.sqlite"
             ),
             maintainer_contact=args.musicbrainz_contact or None,
-            # Apple's iTunes catalogue backs up MusicBrainz in the owner's
-            # own searches; its matches always need confirmation.
-            apple_enabled=True,
         )
         enrichment_jobs = EnrichmentJobManager(enrichment)
     queue = PlaybackQueue(

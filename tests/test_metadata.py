@@ -145,6 +145,61 @@ class RateLimiterTests(unittest.TestCase):
         limiter.wait()
         self.assertEqual(state["sleeps"], [1.0, 1.0])
 
+    def test_rate_limiter_burst_keeps_the_average(self):
+        state = {"now": 100.0}
+        starts = []
+
+        def sleep(seconds):
+            state["now"] += seconds
+        limiter = RateLimiter(4.0, burst=5, clock=lambda: state["now"], sleep=sleep)
+        for _ in range(25):
+            limiter.wait()
+            starts.append(state["now"])
+        self.assertEqual(starts[:6], [100.0] * 5 + [104.0])
+        for start in starts:
+            self.assertLessEqual(
+                sum(start <= other < start + 60 for other in starts), 20)
+
+    def test_short_busy_pause_is_waited_out(self):
+        state = {"now": 0.0}
+
+        def sleep(seconds):
+            state["now"] += seconds
+        clock = lambda: state["now"]
+        for pause, answered in ((1.0, True), (30.0, False)):
+            transport = FakeTransport([
+                HttpResponse(503, {}, b"", "https://musicbrainz.org", pause),
+                HttpResponse(200, {}, b'{"releases": []}', "https://musicbrainz.org"),
+            ])
+            client = MusicBrainzClient(
+                transport=transport,
+                rate_limiter=RateLimiter(1.5, clock=clock, sleep=sleep),
+                cooldown=ProviderCooldown(clock=clock),
+            )
+            with self.assertRaises(ProviderThrottled):
+                client.search_releases("Any")
+            if answered:
+                self.assertEqual(client.search_releases("Any"), [])
+            else:
+                with self.assertRaises(ProviderThrottled):
+                    client.search_releases("Any")
+                self.assertEqual(len(transport.requests), 1)
+
+    def test_musicbrainz_timeout_pauses_the_provider(self):
+        class Silent:
+            calls = 0
+
+            def get(self, *args, **kwargs):
+                Silent.calls += 1
+                raise ProviderUnavailable("provider request failed: timed out")
+        client = MusicBrainzClient(transport=Silent(), rate_limiter=RateLimiter(0))
+        with self.assertRaises(ProviderUnavailable) as caught:
+            client.search_releases("Any")
+        self.assertEqual(caught.exception.provider, "MusicBrainz")
+        with self.assertRaises(ProviderThrottled):
+            client.search_releases("Any")
+        self.assertEqual(Silent.calls, 1)
+
 
 class ScoringTests(unittest.TestCase):
     def test_exact_release_is_accepted(self):
@@ -249,6 +304,11 @@ class MusicBrainzClientTests(unittest.TestCase):
 
     def test_one_logical_request_waits_once(self):
         class CountingLimiter:
+            min_interval = 1.5
+
+            def pause(self, seconds):
+                pass
+
             def __init__(self):
                 self.calls = 0
 
