@@ -12,10 +12,6 @@ struct SettingsView: View {
         TabView {
             settingsForm {
                 Section("Helper") {
-                    LabeledContent("Python") {
-                        TextField("python3", text: $configuration.pythonCommand)
-                            .textFieldStyle(.roundedBorder)
-                    }
                     Text("Tonearm runs a small helper on this Mac. Only this app can talk to it.")
                         .font(.caption)
                         .foregroundStyle(.secondary)

@@ -45,3 +45,6 @@ firmware/
 .vscode/
 .idea/
 .claude/
+
+# Downloaded Python that goes inside the app (macos/fetch_python.sh)
+macos/vendor/

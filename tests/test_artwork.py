@@ -386,6 +386,20 @@ class ArtworkStoreTests(unittest.TestCase):
             device_profile_key="art-profile", album_name_exact="Bad",
         ))
 
+    def test_other_formats_never_reach_their_decoders(self):
+        for fmt in ("GIF", "BMP", "TIFF", "PPM", "ICO"):
+            size = (16, 16) if fmt == "ICO" else (4, 4)
+            data = image_bytes(fmt, size)
+            with self.subTest(format=fmt):
+                # Pillow itself can read it; the app must refuse it first.
+                with Image.open(io.BytesIO(data)) as readable:
+                    decoder = type(readable)
+                with mock.patch.object(
+                        decoder, "_open", side_effect=AssertionError("decoded")):
+                    with self.assertRaisesRegex(
+                            ArtworkValidationError, "only PNG and JPEG"):
+                        inspect_image(data)
+
     def test_size_and_pixel_limits(self):
         path = self.directory / "large.png"
         path.write_bytes(image_bytes("PNG", (20, 20)))

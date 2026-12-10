@@ -7,27 +7,22 @@ public struct BackendConfiguration: Equatable, Sendable {
     public var deviceID: String
     public var sr11Host: String
     public var sr11Port: Int
-    public var pythonCommand: String
 
     public static let defaults = BackendConfiguration(
-        deviceID: "sr11", sr11Host: "", sr11Port: 12100,
-        pythonCommand: "python3"
+        deviceID: "sr11", sr11Host: "", sr11Port: 12100
     )
 
-    public init(deviceID: String, sr11Host: String, sr11Port: Int,
-                pythonCommand: String) {
+    public init(deviceID: String, sr11Host: String, sr11Port: Int) {
         self.deviceID = deviceID
         self.sr11Host = sr11Host
         self.sr11Port = sr11Port
-        self.pythonCommand = pythonCommand
     }
 
     enum Keys {
         static let deviceID = "tonearm.deviceID"
         static let sr11Host = "tonearm.sr11Host"
         static let sr11Port = "tonearm.sr11Port"
-        static let pythonCommand = "tonearm.pythonCommand"
-        static let all = [deviceID, sr11Host, sr11Port, pythonCommand]
+        static let all = [deviceID, sr11Host, sr11Port]
     }
 
     // --- saved settings -------------------------------------------------
@@ -42,9 +37,7 @@ public struct BackendConfiguration: Equatable, Sendable {
             sr11Host: offlineOnly
                 ? ""
                 : (store.string(forKey: Keys.sr11Host) ?? defaults.sr11Host),
-            sr11Port: store.object(forKey: Keys.sr11Port) as? Int ?? defaults.sr11Port,
-            pythonCommand: store.string(forKey: Keys.pythonCommand)
-                ?? defaults.pythonCommand
+            sr11Port: store.object(forKey: Keys.sr11Port) as? Int ?? defaults.sr11Port
         )
     }
 
@@ -52,7 +45,6 @@ public struct BackendConfiguration: Equatable, Sendable {
         store.set(deviceID, forKey: Keys.deviceID)
         store.set(sr11Host, forKey: Keys.sr11Host)
         store.set(sr11Port, forKey: Keys.sr11Port)
-        store.set(pythonCommand, forKey: Keys.pythonCommand)
     }
 
     public static func reset(in store: UserDefaults = .standard) {
@@ -73,15 +65,28 @@ public struct BackendConfiguration: Equatable, Sendable {
         return resources?.appendingPathComponent("backend", isDirectory: true)
     }
 
+    /// The Python included in the app. The Mac's own Python is never used; a
+    /// developer running from source names one with `TONEARM_PYTHON`.
+    public static func pythonExecutable(
+        resources: URL? = Bundle.main.resourceURL,
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> URL? {
+        if let path = environment["TONEARM_PYTHON"], !path.isEmpty {
+            return URL(fileURLWithPath: path)
+        }
+        return resources?.appendingPathComponent("python/bin/python3")
+    }
+
     private static func script(in directory: URL) -> URL {
         directory.appendingPathComponent("tools/macos_backend.py")
     }
 
     /// A problem that stops the helper from starting, if there is one. A
     /// missing library is not one: a new user starts without a library.
-    public static func startProblem(backend: URL?) -> String? {
-        guard let backend,
-              FileManager.default.fileExists(atPath: script(in: backend).path)
+    public static func startProblem(backend: URL?, python: URL?) -> String? {
+        guard let backend, let python,
+              FileManager.default.fileExists(atPath: script(in: backend).path),
+              FileManager.default.isExecutableFile(atPath: python.path)
         else {
             return "Part of Tonearm for SR11 is missing. Please install the app again."
         }
@@ -90,14 +95,15 @@ public struct BackendConfiguration: Equatable, Sendable {
 
     public func launchConfiguration(
         backend: URL,
+        python: URL,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> BackendLaunchConfiguration {
-        var environment = environment
-        environment["PYTHONDONTWRITEBYTECODE"] = "1"
-        return BackendLaunchConfiguration(
-            executableURL: URL(fileURLWithPath: "/usr/bin/env"),
+        BackendLaunchConfiguration(
+            executableURL: python,
             arguments: [
-                (pythonCommand as NSString).expandingTildeInPath,
+                // Ignore Python settings and packages belonging to the Mac or
+                // the user, and never write files into the signed app.
+                "-I", "-B",
                 Self.script(in: backend).path,
                 "--device-id", deviceID,
                 "--host", sr11Host,

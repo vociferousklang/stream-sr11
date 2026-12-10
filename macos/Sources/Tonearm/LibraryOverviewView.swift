@@ -270,7 +270,7 @@ struct LibraryOverviewView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Text("The Python backend reads the published catalogue and artwork cache over a token-protected loopback API. No SR11 connection or playback session is opened.")
+            Text("The helper reads the published catalogue and artwork cache over a token-protected loopback API. No SR11 connection or playback session is opened.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             HStack {

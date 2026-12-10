@@ -271,11 +271,13 @@ final class AppModel: ObservableObject {
 
     private func launchBackend() async {
         let folder = BackendConfiguration.backendDirectory()
+        let python = BackendConfiguration.pythonExecutable()
         _ = await backend.start(
             configuration: BackendConfiguration.load().launchConfiguration(
-                backend: folder ?? Bundle.main.bundleURL
+                backend: folder ?? Bundle.main.bundleURL,
+                python: python ?? Bundle.main.bundleURL
             ),
-            validationMessage: BackendConfiguration.startProblem(backend: folder)
+            validationMessage: BackendConfiguration.startProblem(backend: folder, python: python)
         )
     }
 

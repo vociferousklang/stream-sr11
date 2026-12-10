@@ -9,9 +9,10 @@ change the SR11's firmware.
 
 ## Status
 
-Early development. There is no release to download yet. Today the app needs
-Python 3 already on the Mac, and the music library has to be read from the SR11
-with a command. The plan is for the finished app to need neither.
+Early development. There is no release to download yet. The app includes its own
+Python, so nothing else has to be installed to run it. For now the music library
+still has to be read from the SR11 with a command; the plan is for the app to do
+that itself.
 
 It has been developed against one SR11. Other firmware versions, large
 libraries and other home networks are untested.
@@ -19,11 +20,21 @@ libraries and other home networks are untested.
 ## Requirements
 
 - A Mac with Apple silicon and macOS 14 or later
-- Xcode's command line tools, which include Swift and Python 3
+- To build it: Xcode's command line tools
 - A FiiO SR11 on the same network, with music on its own storage
 - FiiO Control, and any other app using the SR11, closed while Tonearm connects
 
 ## Build
+
+First download the Python, Pillow and Mutagen that go inside the app, about
+29 MB. Each file is checked against its published fingerprint and kept in
+`macos/vendor`. The Mac's own Python is not changed.
+
+```bash
+macos/fetch_python.sh
+```
+
+Then build:
 
 ```bash
 macos/build_app.sh
@@ -32,19 +43,13 @@ macos/build_app.sh
 This runs the Mac tests and creates `macos/build/Tonearm for SR11.app`. It does
 not install or open it. The app is not notarized by Apple.
 
-Cover art also needs two Python packages:
-
-```bash
-python3 -m pip install -r requirements-artwork.txt
-```
-
 ## Read your music library
 
 Replace the address with your own SR11's address. This only reads the music
 lists; it does not play or change anything.
 
 ```bash
-python3 tools/catalogue_refresh.py 192.168.1.50
+macos/vendor/python/bin/python3 -B tools/catalogue_refresh.py 192.168.1.50
 ```
 
 ## Run the tests
@@ -52,7 +57,7 @@ python3 tools/catalogue_refresh.py 192.168.1.50
 None of the tests contact an SR11.
 
 ```bash
-python3 -m unittest discover -s tests
+macos/vendor/python/bin/python3 -B -m unittest discover -s tests
 ```
 
 ```bash
@@ -74,4 +79,5 @@ cd macos && swift test
 
 Copyright © 2026 Vociferous Klang. Free software under the GNU General Public
 License, version 3 or (at your option) any later version. See
-[LICENSE](LICENSE). It comes with no warranty.
+[LICENSE](LICENSE). It comes with no warranty. Other people's software included in
+the app is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

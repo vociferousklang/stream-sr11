@@ -376,6 +376,11 @@ def artist_key(device_profile_key: str, artist_name_exact: str) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
+# Only these decoders ever see cover data. Anything else is refused before
+# decoding, so flaws in Pillow's rarely used formats cannot be reached.
+ALLOWED_FORMATS = ("JPEG", "PNG")
+
+
 def _pillow_modules():
     try:
         from PIL import Image, UnidentifiedImageError
@@ -396,7 +401,7 @@ def inspect_image(data: bytes, *, max_dimension: int = DEFAULT_MAX_DIMENSION,
         raise ArtworkValidationError("empty image")
     Image, UnidentifiedImageError = _pillow_modules()
     try:
-        with Image.open(io.BytesIO(data)) as probe:
+        with Image.open(io.BytesIO(data), formats=ALLOWED_FORMATS) as probe:
             width, height = probe.size
             image_format = probe.format
             if not 0 < width <= max_dimension or not 0 < height <= max_dimension:
@@ -404,14 +409,18 @@ def inspect_image(data: bytes, *, max_dimension: int = DEFAULT_MAX_DIMENSION,
             if width * height > max_pixels:
                 raise ArtworkValidationError("image exceeds the total-pixel limit")
             probe.verify()
-        with Image.open(io.BytesIO(data)) as decoded:
+        with Image.open(io.BytesIO(data), formats=ALLOWED_FORMATS) as decoded:
             decoded.load()
             if decoded.size != (width, height):
                 raise ArtworkValidationError("image dimensions changed while decoding")
             image_format = decoded.format or image_format
     except ArtworkValidationError:
         raise
-    except (UnidentifiedImageError, OSError, ValueError, SyntaxError) as exc:
+    except UnidentifiedImageError as exc:
+        raise ArtworkValidationError(
+            "only PNG and JPEG images are supported"
+        ) from exc
+    except (OSError, ValueError, SyntaxError) as exc:
         raise ArtworkValidationError(f"invalid image: {exc}") from exc
     except Exception as exc:
         raise ArtworkValidationError(f"invalid image: {exc}") from exc
@@ -426,7 +435,7 @@ def default_thumbnail_factory(data: bytes, media_type: str,
                               max_size: int) -> Optional[Tuple[bytes, str]]:
     """Generate a bounded thumbnail using Pillow."""
     Image, _ = _pillow_modules()
-    with Image.open(io.BytesIO(data)) as image:
+    with Image.open(io.BytesIO(data), formats=ALLOWED_FORMATS) as image:
         image.load()
         resample = getattr(Image, "Resampling", Image).LANCZOS
         image.thumbnail((max_size, max_size), resample=resample)

@@ -1,5 +1,6 @@
 # Required for local artwork import/validation and thumbnail generation.
 # Mutagen is required for bulk local artwork import (audio tags/embedded art).
+# The app includes both (macos/fetch_python.sh); this file is for other setups.
 # Not required for core playback, catalogue import/query or the durable journal.
-Pillow>=9.0
-mutagen>=1.45
+Pillow>=13.0
+mutagen>=1.48
