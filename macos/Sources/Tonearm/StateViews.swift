@@ -50,22 +50,6 @@ struct BackendErrorView: View {
     }
 }
 
-/// Shown until an SR11's library has been scanned.
-struct NoLibraryView: View {
-    @EnvironmentObject private var model: AppModel
-
-    var body: some View {
-        ContentUnavailableView {
-            Label("No library yet", systemImage: "hifispeaker")
-        } description: {
-            Text("Tonearm for SR11 needs to read the list of music on your SR11 before you can browse and play it.")
-        } actions: {
-            Button("Check Again") { model.restartBackend() }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
 struct EmptyStateView: View {
     let title: String
     let systemImage: String

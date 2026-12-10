@@ -40,6 +40,7 @@ from tonearm.device_folder import DEFAULT_DEVICE_ID, DeviceFolder
 from tonearm.lifecycle import CloseReason
 from tonearm.library_engine import MusicLibrary
 from tonearm.library_refresh import FullCatalogueRefresh
+from tonearm.library_scan import ReadOnlyBrowseView
 from tonearm.library_store import DeviceProfile, StorageGeneration
 
 
@@ -152,50 +153,6 @@ def build_config(args) -> RefreshConfig:
         overall_timeout=overall_timeout,
         page_delay=page_delay,
     )
-
-
-class ReadOnlyBrowseView:
-    """Expose only the seven public read-only browse methods.
-
-    ``FullCatalogueRefresh`` needs exactly these methods.  Delegating through a
-    narrow view keeps playback, readiness, settings and storage methods out of
-    reach of the collector and records which context is currently being read.
-    """
-
-    def __init__(self, session):
-        self.__session = session
-        self.current_context = "starting"
-
-    def _call(self, label, method, *args, **kwargs):
-        self.current_context = label
-        return method(*args, **kwargs)
-
-    def all_songs(self, **kwargs):
-        return self._call("all_songs", self.__session.all_songs, **kwargs)
-
-    def albums(self, **kwargs):
-        return self._call("albums", self.__session.albums, **kwargs)
-
-    def artist_list(self, **kwargs):
-        return self._call("artists", self.__session.artist_list, **kwargs)
-
-    def genres(self, **kwargs):
-        return self._call("genres", self.__session.genres, **kwargs)
-
-    def album_tracks(self, name, **kwargs):
-        return self._call(
-            f"album_tracks:{name}", self.__session.album_tracks, name, **kwargs,
-        )
-
-    def artist_tracks(self, name, **kwargs):
-        return self._call(
-            f"artist_tracks:{name}", self.__session.artist_tracks, name, **kwargs,
-        )
-
-    def genre_tracks(self, name, **kwargs):
-        return self._call(
-            f"genre_tracks:{name}", self.__session.genre_tracks, name, **kwargs,
-        )
 
 
 def _snapshot_counts(snapshot) -> Optional[dict]:
@@ -446,7 +403,7 @@ class CatalogueRefreshRunner:
                 elif state["cancellation_requested"]:
                     summary["outcome"] = "cancelled"
                 # Otherwise keep the explicit RefreshState value (partial,
-                # cancelled, failed, ambiguous_display_names or
+                # cancelled, failed or
                 # unsupported_encoding); incomplete is reported separately.
         except Exception as exc:
             summary["state"] = "failed"

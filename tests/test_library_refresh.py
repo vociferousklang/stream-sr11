@@ -681,43 +681,39 @@ class FullCatalogueRefreshFakeTests(RefreshTestBase):
             [500, 501],
         )
 
-    def test_duplicate_display_names_fail_closed(self):
-        first = self.seed()
+    def test_duplicate_display_names_keep_the_rest_of_the_library(self):
         cases = (
-            ("albums", "album", "First"),
-            ("artists", "artist", "Alpha"),
-            ("genres", "genre", "Rock"),
+            ("albums", "album", "First", "ambiguous_album_names"),
+            ("artists", "artist", "Alpha", "ambiguous_artist_names"),
+            ("genres", "genre", "Rock", "ambiguous_genre_names"),
         )
-        for listing, kind, name in cases:
+        for listing, kind, name, flagged in cases:
             with self.subTest(listing=listing):
                 provider = FakeBrowse(with_duplicate(INITIAL_DATA, listing))
-                outcome = self.refresher.refresh(provider, page_delay=0)
+                with MusicLibrary(":memory:") as library:
+                    outcome = FullCatalogueRefresh(
+                        library, device=self.refresher.device,
+                        storage=self.refresher.storage,
+                    ).refresh(provider, page_delay=0)
+                    self.assertEqual(outcome.state, RefreshState.COMPLETE)
+                    self.assertEqual(outcome.duplicate_names, ((kind, name),))
+                    # The name is asked for once and never guessed apart.
+                    self.assertEqual(
+                        provider.calls.count(f"{kind}_tracks:{name}"), 1,
+                    )
+                    stats = library.query_for(
+                        self.refresher.device.profile_key,
+                    ).stats()
+                    self.assertEqual(stats.track_count, len(INITIAL_TRACKS))
+                    self.assertEqual(getattr(stats, flagged), 1)
 
-                self.assertEqual(
-                    outcome.state, RefreshState.AMBIGUOUS_DISPLAY_NAMES,
-                )
-                self.assertTrue(outcome.ambiguous_display_names)
-                self.assertFalse(outcome.success)
-                self.assertFalse(outcome.published)
-                self.assertIsNone(outcome.import_result)
-                self.assertIn("cannot distinguish", outcome.reason)
-                self.assertIn(repr(name), outcome.reason)
-                self.assertEqual(outcome.duplicate_names, ((kind, name),))
-                self.assertEqual(outcome.generation_id, first.generation_id)
-                self.assertEqual(
-                    outcome.previous_generation_id, first.generation_id,
-                )
-                self.assertNotIn("album_tracks:First", provider.calls)
-                self.assert_generation_preserved(first.generation_id)
-                self.assertEqual(
-                    self.library.store.connection.execute(
-                        "SELECT COUNT(*) FROM import_sessions",
-                    ).fetchone()[0],
-                    1,
-                )
-
-        reopened = self.reopen()
-        self.assert_generation_preserved_reopened(reopened, first.generation_id)
+    def test_repeated_name_with_an_unexplained_count_publishes_nothing(self):
+        data = with_empty_tracks(
+            with_duplicate(INITIAL_DATA, "albums"), "album", "First",
+        )
+        outcome = self.refresher.refresh(FakeBrowse(data), page_delay=0)
+        self.assertEqual(outcome.state, RefreshState.PARTIAL)
+        self.assertIsNone(outcome.generation_id)
 
     def test_identical_complete_refresh_is_unchanged(self):
         first = self.refresher.refresh(FakeBrowse(INITIAL_DATA), page_delay=0)

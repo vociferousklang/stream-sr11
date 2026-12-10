@@ -10,9 +10,8 @@ change the SR11's firmware.
 ## Status
 
 Early development. There is no release to download yet. The app includes its own
-Python, so nothing else has to be installed to run it. For now the music library
-still has to be read from the SR11 with a command; the plan is for the app to do
-that itself.
+Python, so nothing else has to be installed to run it, and reads the music
+library from the SR11 itself.
 
 It has been developed against one SR11. Other firmware versions, large
 libraries and other home networks are untested.
@@ -45,12 +44,16 @@ not install or open it. The app is not notarized by Apple.
 
 ## Read your music library
 
-Replace the address with your own SR11's address. This only reads the music
-lists; it does not play or change anything.
+Open the app, enter your SR11's address and choose **Read My Music**. This only
+reads the music lists; it does not play or change anything. A few thousand songs
+take several minutes. Nothing is saved until the whole list has been read, so a
+scan that is cancelled or interrupted leaves your library as it was.
 
-```bash
-macos/vendor/python/bin/python3 -B tools/catalogue_refresh.py 192.168.1.50
-```
+After adding or removing music, choose **Library > Scan SR11 Again**. Disconnect
+first: the SR11 takes one connection at a time.
+
+If two albums have exactly the same name, the SR11 cannot tell them apart, and
+the app shows their songs together.
 
 ## Run the tests
 
@@ -62,6 +65,13 @@ macos/vendor/python/bin/python3 -B -m unittest discover -s tests
 
 ```bash
 cd macos && swift test
+```
+
+To try scanning without an SR11, start a pretend one with an invented library
+and enter `127.0.0.1` in the app:
+
+```bash
+macos/vendor/python/bin/python3 -B -m tests.fake_sr11 --songs 3000 --delay 0.02
 ```
 
 ## Your data and privacy

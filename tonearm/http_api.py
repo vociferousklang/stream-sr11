@@ -37,6 +37,7 @@ from .enrichment import (
     EnrichmentJobManager,
     EnrichmentUnavailable,
 )
+from .library_scan import ScanBusy
 from .library_store import LibraryNotFoundError
 from .queue import (
     PlaybackQueue,
@@ -518,6 +519,9 @@ class _Handler(BaseHTTPRequestHandler):
         if path.startswith("/v1/local/user/"):
             self._route_user_get(path)
             return
+        if path == "/v1/local/scan":
+            self._send_json(200, self._scanner().status())
+            return
         library = self.server.api.cached_library
         if library is None:
             raise APIError(
@@ -694,6 +698,9 @@ class _Handler(BaseHTTPRequestHandler):
             return
         if path.startswith("/v1/local/user/"):
             self._route_user_post(path)
+            return
+        if path in ("/v1/local/scan", "/v1/local/scan/cancel"):
+            self._route_scan_post(path)
             return
         if path.startswith("/v1/local/"):
             self._route_local_post(path)
@@ -1055,6 +1062,29 @@ class _Handler(BaseHTTPRequestHandler):
             raise APIError(404, "not_found", str(exc)) from exc
         except (ValueError, TypeError) as exc:
             raise APIError(422, "invalid_request", str(exc)) from exc
+
+    def _scanner(self):
+        scanner = self.server.api.scanner
+        if scanner is None:
+            raise APIError(
+                503, "scan_unavailable", "library scanning is not available",
+            )
+        return scanner
+
+    def _route_scan_post(self, path):
+        scanner = self._scanner()
+        body = self._read_json()
+        if path.endswith("/cancel"):
+            self._send_json(200, scanner.cancel())
+            return
+        host = _optional_string(body, "host")
+        try:
+            status = scanner.start(host)
+        except ScanBusy as exc:
+            raise APIError(409, "scan_busy", str(exc)) from exc
+        except Exception as exc:
+            raise _translate_service_error(exc) from exc
+        self._send_json(202, status)
 
     def _route_local_post(self, path):
         enrichment = self.server.api.enrichment
@@ -1695,7 +1725,8 @@ class LocalHTTPAPI:
     def __init__(self, service: Optional[TonearmService] = None,
                  config: HTTPAPIConfig = HTTPAPIConfig(),
                  cached_library=None, enrichment=None,
-                 enrichment_jobs=None, queue=None, user_library=None):
+                 enrichment_jobs=None, queue=None, user_library=None,
+                 scanner=None):
         if service is None and cached_library is None:
             raise ValueError("a service or cached library is required")
         if service is not None:
@@ -1722,6 +1753,7 @@ class LocalHTTPAPI:
         self.enrichment_jobs = enrichment_jobs
         self.queue = queue
         self.user_library = user_library
+        self.scanner = scanner
         self.shutdown_error = None
         self.config = config
         self.token = config.token or secrets.token_urlsafe(32)

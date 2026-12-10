@@ -137,6 +137,19 @@ class CachedLibrary:
                 self._artwork = None
             self._close_store()
 
+    def reload(self):
+        """Open a library that was saved after this object was created.
+
+        A library that is already open needs nothing: every request notices a
+        newer generation by itself.
+        """
+        with self._lock:
+            if self._query is not None:
+                return
+            self._error = None
+            self._artwork_error = None
+            self._open()
+
     def _require_open(self):
         if self._query is None or self._stats is None:
             raise CachedLibraryUnavailable(
@@ -777,7 +790,12 @@ class CachedLibrary:
             self._ensure_generation()
             generation = self._stats.generation_id
             album = self._query.album(album_id)
-            tracks = self._album_tracks(album_id)
+            if album.ambiguous_name:
+                # The SR11 cannot say which of the albums with this name a
+                # track belongs to, so show everything it lists under it.
+                tracks = self._named_album_tracks(album.name)
+            else:
+                tracks = self._album_tracks(album_id)
             device_order = self._album_device_order(
                 album.name, {track.id for track in tracks},
             )
@@ -852,6 +870,16 @@ class CachedLibrary:
         if len(ids) != len(set(ids)) or set(ids) != set(track_ids):
             return None
         return {track_id: index for index, track_id in enumerate(ids)}
+
+    def _named_album_tracks(self, album_name: str):
+        items = []
+        while True:
+            page = self._query.context_tracks(
+                "album_tracks", album_name, limit=MAX_PAGE, offset=len(items),
+            )
+            items.extend(page.items)
+            if not page.has_more or not page.items:
+                return items
 
     def _album_tracks(self, album_id: int):
         items = []

@@ -322,6 +322,19 @@ public final class TonearmAPIClient: @unchecked Sendable {
         }
     }
 
+    public func scanStatus() async throws -> LibraryScanStatus {
+        try await get("/v1/local/scan")
+    }
+
+    /// Starting may first wait for a dead connection to close.
+    public func startScan(host: String) async throws -> LibraryScanStatus {
+        try await post("/v1/local/scan", body: ["host": host], timeout: 30)
+    }
+
+    public func cancelScan() async throws -> LibraryScanStatus {
+        try await post("/v1/local/scan/cancel", body: [:], timeout: 15)
+    }
+
     public func enrichmentCoverage() async throws -> ArtworkCoverage {
         try await get("/v1/local/enrichment/coverage")
     }

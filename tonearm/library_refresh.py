@@ -17,11 +17,10 @@ after every required context has been collected.  An incomplete attempt writes
 nothing, so the previous complete generation remains current.
 
 The browse API addresses album, artist and genre track lists by exact display
-name only.  If a listing contains the same exact display name twice, those
-entries cannot be distinguished by name, so a faithful full refresh is not
-possible.  The collector fails closed with
-``RefreshState.AMBIGUOUS_DISPLAY_NAMES``, reports the duplicated names and
-preserves the previous generation.  It never silently collapses the entries.
+name only.  If a listing contains the same exact name twice, the SR11 gives no
+way to ask for one of them.  The name is then requested once, every entry is
+kept, and the importer marks them as ambiguous, so one repeated name never
+costs the user the rest of the library.  ``duplicate_names`` reports them.
 Album, artist and genre context names may contain UTF-8: passive
 captures of the official app showed the album ``Bend\u2010Able Keepsakes``, the
 artist ``Olle Sand\u00e9rus, Nils Hedmann, Sture Lindgren, Ivar Ekstrand & Egil
@@ -34,6 +33,7 @@ Device and storage identity are caller-supplied.  This module opens no socket,
 performs no retries, and never selects playback targets.
 """
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from enum import Enum
 from functools import partial
 from typing import Callable, Optional, Tuple
@@ -51,7 +51,7 @@ from .library_import import (
     ImportResult,
     ImportState,
 )
-from .library_store import DeviceProfile, StorageGeneration
+from .library_store import DeviceProfile, StorageGeneration, iso_timestamp
 
 
 class RefreshState(str, Enum):
@@ -62,9 +62,6 @@ class RefreshState(str, Enum):
     PARTIAL = "partial"
     CANCELLED = "cancelled"
     FAILED = "failed"
-    # No publication: a listing contained duplicate exact display names and the
-    # name-addressed browse API cannot collect distinct track lists for them.
-    AMBIGUOUS_DISPLAY_NAMES = "ambiguous_display_names"
     # No publication: a context display name contains non-ASCII characters and
     # that context's request encoding is still ASCII-only.  No current track
     # context triggers this; it remains a fail-closed safety net.
@@ -86,10 +83,6 @@ class CatalogueCollection:
     @property
     def complete(self) -> bool:
         return self.state is RefreshState.COMPLETE
-
-    @property
-    def ambiguous_display_names(self) -> bool:
-        return self.state is RefreshState.AMBIGUOUS_DISPLAY_NAMES
 
     @property
     def unsupported_encoding(self) -> bool:
@@ -125,10 +118,6 @@ class RefreshResult:
     @property
     def unchanged(self) -> bool:
         return self.state is RefreshState.UNCHANGED
-
-    @property
-    def ambiguous_display_names(self) -> bool:
-        return self.state is RefreshState.AMBIGUOUS_DISPLAY_NAMES
 
     @property
     def unsupported_encoding(self) -> bool:
@@ -180,10 +169,11 @@ _ASCII_ONLY_TRACK_CONTEXTS = frozenset()
 class FullCatalogueRefresh:
     """Collect all supported catalogue contexts and publish one snapshot."""
 
-    def __init__(self, library: MusicLibrary, *, device: DeviceProfile,
+    def __init__(self, library: Optional[MusicLibrary], *, device: DeviceProfile,
                  storage: StorageGeneration,
                  source: str = "full_catalogue_refresh"):
-        if not isinstance(library, MusicLibrary):
+        # Without a library only ``collect`` works; nothing can be published.
+        if library is not None and not isinstance(library, MusicLibrary):
             raise ValueError("A MusicLibrary is required")
         if not isinstance(device, DeviceProfile):
             raise ValueError("device must be a DeviceProfile")
@@ -208,6 +198,8 @@ class FullCatalogueRefresh:
         returns an explicit outcome without starting an import or publishing a
         generation.
         """
+        if self.library is None:
+            raise ValueError("A MusicLibrary is required to publish")
         collection = self.collect(
             browse, cancel=cancel, page_delay=page_delay, progress=progress,
             **browse_kwargs,
@@ -274,6 +266,7 @@ class FullCatalogueRefresh:
         contexts.append("all_songs")
 
         listings = {}
+        duplicate_names = []
         for method_name, kind, row_type, expected in _LISTING_KINDS:
             label = {
                 "albums": "albums",
@@ -293,14 +286,7 @@ class FullCatalogueRefresh:
                     reason=f"{label} listing contained an unexpected row type",
                     error=f"{label} rows must be {row_type.__name__}",
                 )
-            duplicates = _duplicate_names(result.rows, kind)
-            if duplicates:
-                return self._outcome(
-                    RefreshState.AMBIGUOUS_DISPLAY_NAMES, contexts,
-                    failed_context=label,
-                    duplicate_names=duplicates,
-                    reason=_duplicate_reason(kind, duplicates),
-                )
+            duplicate_names.extend(_duplicate_names(result.rows, kind))
             listings[kind] = result
             contexts.append(label)
 
@@ -344,19 +330,28 @@ class FullCatalogueRefresh:
             artist_tracks=artist_tracks,
             genre_tracks=genre_tracks,
             source=self.source,
-            observed_at=self.library.store.now(),
+            observed_at=(
+                self.library.store.now() if self.library is not None
+                else iso_timestamp(datetime.now(timezone.utc))
+            ),
         )
         return CatalogueCollection(
             state=RefreshState.COMPLETE,
             snapshot=snapshot,
             contexts=tuple(contexts),
+            duplicate_names=tuple(duplicate_names),
         )
 
     def _collect_tracks(self, browse, expected, listing, label, kwargs,
                         cancel, contexts):
         mapping = {}
+        counts = {}
         for row in listing.rows:
-            name = row.name
+            counts.setdefault(row.name, []).append(getattr(row, "count", None))
+        for name, listed in counts.items():
+            if not name:
+                # Nothing to ask for; its tracks are still in All Songs.
+                continue
             if cancel is not None and cancel():
                 return self._outcome(
                     RefreshState.CANCELLED, contexts,
@@ -386,8 +381,11 @@ class FullCatalogueRefresh:
             )
             if isinstance(result, CatalogueCollection):
                 return result
-            count = getattr(row, "count", None)
-            if count is not None and count != len(result.rows):
+            known = [count for count in listed if count is not None]
+            # A repeated name may return one entry's tracks or all of them.
+            accepted = {*known, sum(known)}
+            if known and len(result.rows) not in accepted:
+                count = known[0] if len(known) == 1 else sum(known)
                 return self._outcome(
                     RefreshState.PARTIAL, contexts,
                     failed_context=f"{label}:{name}",
@@ -481,15 +479,6 @@ def _duplicate_names(rows, kind):
         else:
             seen.add(name)
     return tuple(duplicates)
-
-
-def _duplicate_reason(kind, duplicates):
-    names = ", ".join(repr(name) for _, name in duplicates)
-    return (
-        f"{kind} display names are duplicated ({names}); the name-addressed "
-        "browse API cannot distinguish the entries, so a complete full "
-        "catalogue refresh cannot be collected"
-    )
 
 
 def refresh_catalogue(library: MusicLibrary, browse, *, device: DeviceProfile,

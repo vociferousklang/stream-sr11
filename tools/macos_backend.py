@@ -30,6 +30,7 @@ from tonearm.enrichment import (  # noqa: E402
     EnrichmentJobManager,
 )
 from tonearm.http_api import HTTPAPIConfig, LocalHTTPAPI  # noqa: E402
+from tonearm.library_scan import LibraryScanner  # noqa: E402
 from tonearm.live_controller import LivePlaybackController  # noqa: E402
 from tonearm.queue import PlaybackQueue, QueueStore  # noqa: E402
 from tonearm.service import DeviceConfig, ServiceConfig  # noqa: E402
@@ -109,9 +110,10 @@ def main(argv=None):
             raise ValueError(
                 "device contact is disabled for offline verification"
             )
-        if not args.host:
+        address = scanner.host
+        if not address:
             raise ValueError("enter your SR11's address in Settings before connecting")
-        host = local_ipv4(args.host)
+        host = local_ipv4(address)
         journal = folder.ensure_journal(scope=scope)
         return ServiceConfig(
             device=DeviceConfig(host, port=args.sr11_port, profile=scope),
@@ -142,6 +144,12 @@ def main(argv=None):
 
     controller = LivePlaybackController(
         config_factory, host_verifier=host_verifier,
+    )
+    # A successful scan also becomes the address to connect to.
+    scanner = LibraryScanner(
+        controller=controller, cached_library=library,
+        catalogue_path=folder.catalogue, profile_key=args.device_id,
+        host=args.host, port=args.sr11_port,
     )
     enrichment = None
     enrichment_jobs = None
@@ -191,6 +199,7 @@ def main(argv=None):
         enrichment_jobs=enrichment_jobs,
         queue=queue,
         user_library=user_library,
+        scanner=None if offline_only else scanner,
     )
     stop = threading.Event()
 
@@ -234,6 +243,7 @@ def main(argv=None):
     finally:
         if user_library is not None:
             user_library.close()
+        scan_stopped = scanner.close()
         try:
             # Allow an in-flight queue selection to finish instead of
             # abandoning it. The app's own stop bound is slightly longer.
@@ -246,7 +256,8 @@ def main(argv=None):
             # still need them. The caller sees a non-zero exit and the error.
             exit_code = 2
         else:
-            library.close()
+            if scan_stopped:
+                library.close()
     return exit_code
 
 

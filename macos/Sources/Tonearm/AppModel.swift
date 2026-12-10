@@ -124,6 +124,10 @@ final class AppModel: ObservableObject {
     /// A new user's app: the helper runs, but nothing has been scanned yet.
     var hasNoLibrary: Bool { health?.libraryMissing == true }
     @Published var stats: LibraryStats?
+    @Published private(set) var scanStatus: LibraryScanStatus?
+    /// Why a scan could not be started; a scan's own outcome is in its status.
+    @Published private(set) var scanMessage: String?
+    @Published var showScanSheet = false
     @Published var albums: [AlbumSummary] = []
     /// Genre group shown on the Albums page; nil shows every album.
     @Published var albumGenre: String?
@@ -209,6 +213,7 @@ final class AppModel: ObservableObject {
     private var tracksRequestID = UUID()
     private var playbackPollTask: Task<Void, Never>?
     private var enrichmentPollTask: Task<Void, Never>?
+    private var scanPollTask: Task<Void, Never>?
     private var connectionRequestID = UUID()
     private var didConnect = false
     private let artworkCache = NSCache<NSNumber, NSImage>()
@@ -354,6 +359,10 @@ final class AppModel: ObservableObject {
         isQueueCommandInFlight = false
         isEnrichmentRunning = false
         enrichmentPollTask?.cancel()
+        scanPollTask?.cancel()
+        scanPollTask = nil
+        scanStatus = nil
+        scanMessage = nil
         connectionRequestID = UUID()
         stopPlaybackPolling()
         searchTask?.cancel()
@@ -444,6 +453,88 @@ final class AppModel: ObservableObject {
             errorMessage = error.localizedDescription
         }
         if session == backendSession { isLoading = false }
+    }
+
+    // --- scanning the SR11 ---------------------------------------------
+
+    /// The SR11 takes one connection at a time, so playback goes first.
+    var canScan: Bool {
+        guard isBackendReady, scanStatus?.isRunning != true else { return false }
+        switch connectionState {
+        case .disconnected, .error: return !serviceMayBeActive
+        case .connecting, .connected, .disconnecting: return false
+        }
+    }
+
+    func refreshScanStatus() async {
+        guard let api else { return }
+        let session = backendSession
+        guard let status = try? await api.scanStatus(),
+              session == backendSession else { return }
+        scanStatus = status
+        if status.isRunning { followScan(api) }
+    }
+
+    func startScan(host: String) async {
+        guard let api, canScan else { return }
+        let session = backendSession
+        scanMessage = nil
+        do {
+            let status = try await api.startScan(host: host)
+            guard session == backendSession else { return }
+            scanStatus = status
+            followScan(api)
+        } catch {
+            guard session == backendSession else { return }
+            scanStatus = nil
+            let reason = error.localizedDescription
+            scanMessage = reason.prefix(1).uppercased() + reason.dropFirst()
+        }
+    }
+
+    func cancelScan() async {
+        guard let api else { return }
+        let session = backendSession
+        if let status = try? await api.cancelScan(), session == backendSession,
+           status.isRunning {
+            scanStatus = status
+        }
+    }
+
+    private func followScan(_ api: TonearmAPIClient) {
+        guard scanPollTask == nil else { return }
+        let session = backendSession
+        scanPollTask = Task { [weak self] in
+            defer { if self?.backendSession == session { self?.scanPollTask = nil } }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                guard let self, session == self.backendSession, !Task.isCancelled
+                else { return }
+                guard let status = try? await api.scanStatus(),
+                      session == self.backendSession else { continue }
+                self.scanStatus = status
+                guard !status.isRunning else { continue }
+                if status.state == .finished { await self.scanFinished(status, api) }
+                return
+            }
+        }
+    }
+
+    private func scanFinished(_ status: LibraryScanStatus,
+                              _ api: TonearmAPIClient) async {
+        // The helper already uses this address; remember it for next time.
+        if let host = status.host {
+            var configuration = BackendConfiguration.load()
+            configuration.sr11Host = host
+            configuration.save()
+        }
+        if hasNoLibrary {
+            await loadInitial(api)
+            // The scan screen has just gone; keep its one explanation visible.
+            if status.repeatedNamesNote != nil { showScanSheet = true }
+        } else {
+            await refresh()
+        }
     }
 
     func loadSection(_ section: Section, force: Bool = false) async {

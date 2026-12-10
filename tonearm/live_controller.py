@@ -92,6 +92,51 @@ class LivePlaybackController:
         self._last_error: Optional[str] = None
         self._starting = False
         self._shutting_down = False
+        self._reserved = False
+        self._closed_at: Optional[float] = None
+
+    # --- one connection at a time ---------------------------------------
+
+    def reserve_device(self):
+        """Keep playback from connecting while a library scan is connected."""
+        with self._lock:
+            if self._reserved:
+                raise ServiceBusy("the SR11 is busy with a library scan")
+            if self._starting or self._shutting_down:
+                raise ServiceBusy("wait until the SR11 has finished connecting")
+            lost = self._service
+            if lost is not None and getattr(lost.status(), "connected", True):
+                raise ServiceBusy(
+                    "disconnect from the SR11 first; it takes one connection "
+                    "at a time"
+                )
+            self._reserved = True
+            closed_at = self._closed_at
+        try:
+            if lost is not None:
+                lost.shutdown()
+                with self._lock:
+                    if self._service is lost:
+                        self._service = None
+                closed_at = time.monotonic()
+            self._settle(closed_at)
+        except BaseException:
+            with self._lock:
+                self._reserved = False
+            raise
+
+    def release_device(self):
+        """The scan's connection is closed; playback may connect again."""
+        with self._lock:
+            self._reserved = False
+            self._closed_at = time.monotonic()
+
+    @staticmethod
+    def _settle(closed_at: Optional[float]):
+        if closed_at is not None:
+            left = closed_at + RECONNECT_SETTLE_SECONDS - time.monotonic()
+            if left > 0:
+                time.sleep(left)
 
     # --- lifecycle -----------------------------------------------------
 
@@ -101,6 +146,9 @@ class LivePlaybackController:
                 raise ServiceBusy("service shutdown is in progress")
             if self._starting:
                 raise ServiceBusy("service start is in progress")
+            if self._reserved:
+                raise ServiceBusy("wait until the library scan has finished")
+            closed_at = self._closed_at
             lost = None
             if self._service is not None:
                 status = self._service.status()
@@ -117,6 +165,8 @@ class LivePlaybackController:
                     if self._service is lost:
                         self._service = None
                 time.sleep(RECONNECT_SETTLE_SECONDS)
+            else:
+                self._settle(closed_at)
             try:
                 config = self._config_factory()
             except Exception as exc:
@@ -185,6 +235,7 @@ class LivePlaybackController:
                 self._service = None
             self._shutting_down = False
             self._last_error = None
+            self._closed_at = time.monotonic()
         return self.status()
 
     # --- proxies -------------------------------------------------------

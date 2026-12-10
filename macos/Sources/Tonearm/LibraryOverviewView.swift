@@ -128,7 +128,8 @@ struct LibraryOverviewView: View {
                     title: "Artwork",
                     subtitle: coverage.available
                         ? "Cached thumbnails for matching albums"
-                        : "Artwork cache unavailable",
+                        : (coverage.error == nil
+                           ? "No covers saved yet" : "Artwork cache unavailable"),
                 )
                 Spacer()
                 Text(TonearmFormat.percent(coverage.coveragePercent))
@@ -276,6 +277,9 @@ struct LibraryOverviewView: View {
             HStack {
                 Button("Refresh") {
                     Task { await model.refresh() }
+                }
+                Button("Scan SR11 Again…") {
+                    model.showScanSheet = true
                 }
                 Button("Restart Backend") {
                     model.restartBackend()

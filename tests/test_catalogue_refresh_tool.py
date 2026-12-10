@@ -292,7 +292,7 @@ class CatalogueRefreshToolTests(unittest.TestCase):
         self.assertEqual(summary["outcome"], "verification_failed")
         self.assertFalse(summary["verified"])
 
-    def test_duplicate_display_names_preserve_incomplete_outcome(self):
+    def test_duplicate_display_names_are_reported_and_published(self):
         session = FakeSession(
             fixtures.with_duplicate(fixtures.INITIAL_DATA, "albums"),
         )
@@ -300,14 +300,8 @@ class CatalogueRefreshToolTests(unittest.TestCase):
             self.config(), session_factory=lambda: session,
             output=lambda _line: None,
         ).run()
-
-        self.assertFalse(summary["success"])
-        self.assertEqual(summary["state"], "ambiguous_display_names")
-        self.assertEqual(summary["outcome"], "ambiguous_display_names")
-        self.assertTrue(summary["incomplete"])
-        self.assertEqual(summary["failed_context"], "albums")
+        self.assertTrue(summary["success"])
         self.assertEqual(summary["duplicate_names"], [["album", "First"]])
-        self.assertIsNone(summary["generation_id"])
 
     def test_count_mismatch_preserves_incomplete_outcome(self):
         session = FakeSession(

@@ -29,6 +29,10 @@ struct TonearmApp: App {
                     Task { await model.refresh() }
                 }
                 .keyboardShortcut("r")
+                Button("Scan SR11 Again…") {
+                    model.showScanSheet = true
+                }
+                .disabled(!model.isBackendReady || model.hasNoLibrary)
                 Button("Restart Backend") {
                     model.restartBackend()
                 }

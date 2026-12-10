@@ -45,6 +45,11 @@ struct ContentView: View {
             UncertaintyResolutionSheet()
                 .environmentObject(model)
         }
+        .sheet(isPresented: $model.showScanSheet) {
+            LibraryScanView(firstScan: false) { model.showScanSheet = false }
+                .environmentObject(model)
+                .frame(width: 540, height: 420)
+        }
         .alert(
             "Could not quit",
             isPresented: Binding(
@@ -74,7 +79,7 @@ struct ContentView: View {
     @ViewBuilder
     private var detail: some View {
         if model.isBackendReady, model.hasNoLibrary {
-            NoLibraryView()
+            LibraryScanView(firstScan: true)
         } else if model.isBackendReady {
             NavigationStack(path: $model.navigationPath) {
                 SectionRootView(section: model.section)
