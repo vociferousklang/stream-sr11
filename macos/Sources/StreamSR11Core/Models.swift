@@ -431,6 +431,9 @@ public struct QueueSnapshot: Codable, Sendable, Equatable {
     public let profileKey: String?
     public let completed: Bool
     public let detached: Bool
+    /// Why the queue detached: "device_moved", "owner_selection" or
+    /// "removed_current". Nil while attached, and from older backends.
+    public let detachReason: String?
     public let uncertain: Bool
     public let message: String?
     public let lastDeviceTrackId: Int?
@@ -444,8 +447,8 @@ public struct QueueSnapshot: Codable, Sendable, Equatable {
         case entries, order, currentEntryId, current, requestedEntryId
         case requested, active, upcoming, shuffle
         case repeatMode = "repeat"
-        case mode, generationId, profileKey, completed, detached, uncertain
-        case message, lastDeviceTrackId, lastDeviceState, lastRequestId
+        case mode, generationId, profileKey, completed, detached, detachReason
+        case uncertain, message, lastDeviceTrackId, lastDeviceState, lastRequestId
         case lastOutcome, staleEntries, updatedAt
     }
 }

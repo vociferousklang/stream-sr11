@@ -5,6 +5,7 @@ final class QueuePresentationTests: XCTestCase {
     private func snapshot(
         active: Bool = true, detached: Bool = false,
         completed: Bool = false, uncertain: Bool = false,
+        detachReason: String? = nil,
         current: String? = "e2",
     ) throws -> QueueSnapshot {
         func entry(_ id: String, _ title: String) -> String {
@@ -29,6 +30,7 @@ final class QueuePresentationTests: XCTestCase {
          "repeat": "off", "mode": "managed", "generation_id": 2,
          "profile_key": "p", "completed": \(completed),
          "detached": \(detached), "uncertain": \(uncertain),
+         \(detachReason.map { "\"detach_reason\": \"\($0)\"," } ?? "")
          "message": null, "last_device_track_id": null,
          "last_device_state": null, "last_request_id": null,
          "last_outcome": null, "stale_entries": 0, "updated_at": "now"}
@@ -82,6 +84,54 @@ final class QueuePresentationTests: XCTestCase {
         let queue = try snapshot(active: false, detached: true, current: nil)
         XCTAssertNil(queue.currentEntryCaption)
         XCTAssertEqual(queue.role(of: "e2"), .other)
+    }
+
+    // The backend clears `active` on every detach, so the Detached status
+    // must come from the detach reason, never from `active`.
+    func testUnexpectedTrackChangeShowsDetachedStatus() throws {
+        let queue = try snapshot(
+            active: false, detached: true, detachReason: "device_moved",
+        )
+        XCTAssertTrue(queue.deviceMovedOutsideQueue)
+        XCTAssertEqual(
+            ListeningStatus.resolve(
+                connected: true, uncertain: false,
+                queueDetached: queue.deviceMovedOutsideQueue, hasTrack: true,
+            ),
+            .detached,
+        )
+    }
+
+    func testOwnersOwnDetachDoesNotShowDetachedStatus() throws {
+        for reason in ["owner_selection", "removed_current"] {
+            let queue = try snapshot(
+                active: false, detached: true, detachReason: reason,
+            )
+            XCTAssertFalse(queue.deviceMovedOutsideQueue, reason)
+            // The queue screen still shows it as detached.
+            XCTAssertTrue(queue.statusText.hasPrefix("Detached"), reason)
+        }
+    }
+
+    func testFinishedOrUncertainQueueDoesNotShowDetachedStatus() throws {
+        XCTAssertFalse(try snapshot(
+            active: false, detached: true, completed: true,
+            detachReason: "device_moved",
+        ).deviceMovedOutsideQueue)
+        XCTAssertFalse(try snapshot(
+            active: false, detached: true, uncertain: true,
+            detachReason: "device_moved",
+        ).deviceMovedOutsideQueue)
+    }
+
+    func testAttachedOrOlderBackendSnapshotDoesNotShowDetachedStatus() throws {
+        let attached = try snapshot()
+        XCTAssertNil(attached.detachReason)
+        XCTAssertFalse(attached.deviceMovedOutsideQueue)
+        // A backend without `detach_reason` decodes and shows no chip.
+        XCTAssertFalse(
+            try snapshot(active: false, detached: true).deviceMovedOutsideQueue,
+        )
     }
 
     func testShuffleLabelStatesTheSettingInWords() throws {

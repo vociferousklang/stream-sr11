@@ -472,7 +472,7 @@ private struct UpNextCard: View {
                         .disabled(model.isResolvingUncertainty || model.isPlaybackCommandInFlight)
                 }
             }
-        } else if let queue = model.queue, queue.detached, queue.active {
+        } else if let queue = model.queue, queue.deviceMovedOutsideQueue {
             promptCard(
                 status: .detached,
                 text: "Detached. The SR11 moved on in its own order. Press Play Queue to resume.",

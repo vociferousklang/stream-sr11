@@ -200,6 +200,7 @@ class QueueAPITests(unittest.TestCase):
         self.assertFalse(body["active"])
         self.assertTrue(body["detached"])
         self.assertEqual(body["message"], "owner selected another track")
+        self.assertEqual(body["detach_reason"], "owner_selection")
 
     def test_stale_generation_rejected(self):
         status, body = self.request(

@@ -10,7 +10,8 @@ public enum ListeningStatus: Equatable, Sendable {
     /// A command's outcome is uncertain; controls stay disabled until the
     /// owner resolves it.
     case unconfirmed
-    /// The queue is active but the SR11 moved on in its own order.
+    /// The SR11 moved on in its own order and left the queue (the queue is
+    /// no longer active; see `QueueSnapshot.deviceMovedOutsideQueue`).
     case detached
     /// Not connected to the SR11.
     case offline

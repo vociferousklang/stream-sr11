@@ -26,6 +26,17 @@ public extension QueueSnapshot {
         return currentEntryIsHistorical ? .lastFromQueue : .playing
     }
 
+    /// True when the SR11 changed track on its own and left the queue, so the
+    /// Listening Room and mini player should show the Detached status.
+    ///
+    /// The backend always clears `active` when the queue detaches, so this
+    /// must not depend on `active`. It is false when the owner left the
+    /// queue on purpose (picked another track, paused the queue, removed the
+    /// playing entry), when the queue has finished, and while uncertain.
+    var deviceMovedOutsideQueue: Bool {
+        detached && !completed && !uncertain && detachReason == "device_moved"
+    }
+
     /// Caption shown above the current entry in the queue header, if any.
     var currentEntryCaption: String? {
         guard current != nil, currentEntryIsHistorical else { return nil }

@@ -111,6 +111,16 @@ class QueueEntry:
         )
 
 
+# Reasons the queue can detach (``QueueState.detach_reason``). Every detach
+# also clears ``active``: the queue never keeps ownership once detached.
+DETACH_DEVICE_MOVED = "device_moved"        # SR11 changed track on its own
+DETACH_OWNER_SELECTION = "owner_selection"  # owner picked something else / paused
+DETACH_REMOVED_CURRENT = "removed_current"  # owner removed the playing entry
+DETACH_REASONS = (
+    DETACH_DEVICE_MOVED, DETACH_OWNER_SELECTION, DETACH_REMOVED_CURRENT,
+)
+
+
 @dataclass
 class QueueState:
     entries: list[QueueEntry] = field(default_factory=list)
@@ -127,6 +137,10 @@ class QueueState:
     profile_key: Optional[str] = None
     completed: bool = False
     detached: bool = False
+    # Why the queue detached, so the app can tell an unexpected track change
+    # on the SR11 apart from the owner's own choice. Only meaningful while
+    # ``detached`` is true. One of DETACH_REASONS.
+    detach_reason: Optional[str] = None
     uncertain: bool = False
     message: Optional[str] = None
     last_device_track_id: Optional[int] = None
@@ -235,6 +249,7 @@ class QueueState:
             "profile_key": self.profile_key,
             "completed": self.completed,
             "detached": self.detached,
+            "detach_reason": self.detach_reason if self.detached else None,
             "uncertain": self.uncertain,
             "message": self.message,
             "last_device_track_id": self.last_device_track_id,
@@ -262,6 +277,7 @@ class QueueState:
             "profile_key": self.profile_key,
             "completed": self.completed,
             "detached": self.detached,
+            "detach_reason": self.detach_reason if self.detached else None,
             "uncertain": self.uncertain,
             "message": self.message,
             "last_device_track_id": self.last_device_track_id,
@@ -301,6 +317,10 @@ class QueueState:
             profile_key=value.get("profile_key"),
             completed=bool(value.get("completed")),
             detached=bool(value.get("detached")),
+            detach_reason=(
+                value.get("detach_reason")
+                if value.get("detach_reason") in DETACH_REASONS else None
+            ),
             uncertain=bool(value.get("uncertain")),
             message=value.get("message"),
             last_device_track_id=value.get("last_device_track_id"),
@@ -675,6 +695,7 @@ class PlaybackQueue:
         with self._lock:
             self._state.active = False
             self._state.detached = True
+            self._state.detach_reason = DETACH_OWNER_SELECTION
             self._state.requested_entry_id = None
             self._state.message = message
             self._touch()
@@ -793,6 +814,7 @@ class PlaybackQueue:
                 self._state.requested_entry_id = None
                 self._state.active = False
                 self._state.detached = True
+                self._state.detach_reason = DETACH_REMOVED_CURRENT
                 self._state.message = (
                     "removed the currently playing entry; queue paused"
                 )
@@ -1783,6 +1805,7 @@ class PlaybackQueue:
             # without issuing a corrective selection or pause.
             self._state.active = False
             self._state.detached = True
+            self._state.detach_reason = DETACH_DEVICE_MOVED
             if (
                 intended_next is None
                 and self._state.repeat not in ("all", "one")
@@ -1833,6 +1856,7 @@ class PlaybackQueue:
             elif self._state.entries:
                 self._state.active = False
                 self._state.detached = True
+                self._state.detach_reason = DETACH_DEVICE_MOVED
                 self._state.message = (
                     "device is playing a track outside the queue; queue paused"
                 )

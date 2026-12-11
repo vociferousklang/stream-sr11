@@ -27,7 +27,7 @@ extension AppModel {
         ListeningStatus.resolve(
             connected: connectionState.isConnected,
             uncertain: playbackUncertain,
-            queueDetached: (queue?.detached ?? false) && (queue?.active ?? false),
+            queueDetached: queue?.deviceMovedOutsideQueue ?? false,
             hasTrack: nowPlaying?.trackId != nil,
         )
     }

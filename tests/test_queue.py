@@ -1,5 +1,6 @@
 """Offline tests for the shared playback queue and advancement policy."""
 from dataclasses import replace
+import json
 from types import SimpleNamespace
 import tempfile
 import threading
@@ -1043,6 +1044,94 @@ class QueueTests(unittest.TestCase):
         self.assertFalse(state["active"])
         self.assertTrue(state["detached"])
         self.assertEqual(len(self.controller.calls), calls)
+
+    # --- detach reasons --------------------------------------
+    # Every detach clears ``active``, so the app cannot use ``active`` to tell
+    # an unexpected track change apart from the owner's own choice. The
+    # snapshot says why instead.
+
+    def test_unexpected_track_change_reports_device_moved(self):
+        self.queue.play_album(self.album_a)
+        self._poll_transition(
+            self.tracks_a[0]["device_track_id"],
+            self.tracks_b[0]["device_track_id"],
+            progress=950,
+        )
+        state = self.queue.snapshot()
+        self.assertFalse(state["active"])
+        self.assertTrue(state["detached"])
+        self.assertEqual(state["detach_reason"], "device_moved")
+
+    def test_resync_outside_queue_reports_device_moved(self):
+        self.queue.play_album(self.album_a)
+        self.controller.connected = False
+        self.queue._was_connected = True
+        self.queue._poll()
+        self.controller.connected = True
+        self.controller.current = self.tracks_b[0]["device_track_id"]
+        self.queue._poll()
+        state = self.queue.snapshot()
+        self.assertFalse(state["active"])
+        self.assertTrue(state["detached"])
+        self.assertEqual(state["detach_reason"], "device_moved")
+
+    def test_owner_detach_reports_owner_selection_and_keeps_it(self):
+        self.queue.play_album(self.album_a)
+        self.queue.detach_external()
+        self.assertEqual(
+            self.queue.snapshot()["detach_reason"], "owner_selection",
+        )
+        # A later device change must not relabel the owner's own choice.
+        self._poll_transition(
+            self.tracks_a[0]["device_track_id"],
+            self.tracks_b[0]["device_track_id"],
+            progress=950,
+        )
+        self.assertEqual(
+            self.queue.snapshot()["detach_reason"], "owner_selection",
+        )
+
+    def test_removing_current_reports_removed_current(self):
+        self.queue.play_album(self.album_a)
+        current = self.queue.snapshot()["current"]
+        state = self.queue.remove(current["entry_id"])
+        self.assertEqual(state["detach_reason"], "removed_current")
+
+    def test_detach_reason_is_null_while_attached(self):
+        self.assertIsNone(self.queue.snapshot()["detach_reason"])
+        self.queue.play_album(self.album_a)
+        self.queue.detach_external()
+        state = self.queue.play_album(self.album_a)
+        self.assertFalse(state["detached"])
+        self.assertIsNone(state["detach_reason"])
+
+    def test_detach_reason_survives_restart(self):
+        self.queue.play_album(self.album_a)
+        self._poll_transition(
+            self.tracks_a[0]["device_track_id"],
+            self.tracks_b[0]["device_track_id"],
+            progress=950,
+        )
+        self.queue.stop()
+        store = QueueStore(self.queue_path).open()
+        restored = PlaybackQueue(
+            library=self.cached, controller=FakeController(), store=store,
+        )
+        try:
+            state = restored.snapshot()
+            self.assertTrue(state["detached"])
+            self.assertEqual(state["detach_reason"], "device_moved")
+        finally:
+            restored.close()
+
+    def test_unknown_persisted_detach_reason_is_dropped(self):
+        payload = json.dumps({
+            "entries": [], "order": [], "detached": True,
+            "detach_reason": "something-else",
+        })
+        state = QueueState.from_payload(payload)
+        self.assertTrue(state.detached)
+        self.assertIsNone(state.detach_reason)
 
 
     # --- dispatch/publication barriers -----------------------
