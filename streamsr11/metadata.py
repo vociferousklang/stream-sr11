@@ -26,7 +26,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from .library_import import normalize_text
 
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 def build_user_agent(contact: Optional[str] = None,
                      version: str = VERSION) -> str:
     """Build a meaningful provider User-Agent without inventing contact data."""
