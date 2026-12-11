@@ -35,6 +35,7 @@ img{max-width:100%;height:auto;display:block}
 .wrap{max-width:1240px;margin-inline:auto;padding-inline:max(5vw,20px)}
 .band{padding-block:clamp(56px,7.5vw,108px)}
 :focus-visible{outline:3px solid var(--label);outline-offset:3px;border-radius:6px}
+video{display:block;width:100%;height:auto;border-radius:14px;background:var(--deep)}
 .shot{filter:drop-shadow(0 18px 30px rgba(20,14,45,.32))}
 
 header{background:linear-gradient(160deg,#6a55bd,var(--violet) 45%,var(--deep));color:#fff;overflow:hidden}
@@ -126,6 +127,7 @@ footer nav{flex-wrap:wrap;gap:6px 26px;padding-block:0 18px}
  <div class="wrap">
   <nav aria-label="Main">
    <a class="brand" href="#top"><img src="img/icon.png" width="36" height="36" alt="">Stream SR11</a>
+   <a class="opt" href="#video">Video</a>
    <a class="opt" href="#tour">Tour</a>
    <a href="#install">Install</a>
    <a class="opt" href="#good-to-know">Good to know</a>
@@ -157,6 +159,14 @@ footer nav{flex-wrap:wrap;gap:6px 26px;padding-block:0 18px}
 </header>
 
 <main>
+<section class="band white" id="video">
+ <div class="wrap">
+  <h2>See it working</h2>
+  <p style="margin:14px 0 30px">A 46-second look around, with captions and no sound.</p>
+  <video controls playsinline preload="none" width="1920" height="1080" poster="img/demo-poster.jpg" aria-label="Captioned demonstration of Stream SR11: browsing albums, playing a song, seeking, skipping, searching and favourites"><source src="img/demo.mp4" type="video/mp4"></video>
+ </div>
+</section>
+
 <section class="band" id="tour">
  <div class="wrap">
   <div class="pair">
@@ -292,7 +302,7 @@ footer nav{flex-wrap:wrap;gap:6px 26px;padding-block:0 18px}
    <a href="https://github.com/vociferousklang/stream-sr11/blob/main/LICENSE">Licence</a>
   </nav>
   <p>Stream SR11 is an unofficial project. It is not made, supported or approved by FiiO. “FiiO” and “SR11” are used only to say which device the app works with.</p>
-  <p>The pictures show the real app with a made-up music library. The artists, albums and covers in them are invented.</p>
+  <p>The pictures and video show the real app with a made-up music library. The artists, albums and covers in them are invented.</p>
   <p>Copyright © 2026 Vociferous Klang. Free software under the GNU General Public License, version 3 or later, with no warranty.</p>
  </div>
 </footer>
