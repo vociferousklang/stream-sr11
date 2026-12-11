@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.4 — 2026-12-11
+
+- Third-party notices now give the exact source of each bundled part (Python, its build, Pillow and its image libraries, Mutagen) and say how to get it if a link stops working.
+- Added the FreeType Team credit in the form FreeType's licence asks for, and a notice for the HACL* code built into Python.
+- No changes to playback, the library, DLNA or the look of the app.
+
+See the [0.2.4 release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.4) for update instructions.
+
 ## 0.2.3 — 2026-12-11
 
 - Fixed colour schemes applying only to the Listening Room and mini player. Choosing a scheme now changes the whole app at once: sidebar, title bar, library pages, playback bar, sheets and Settings.
