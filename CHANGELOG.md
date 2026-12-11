@@ -1,0 +1,29 @@
+# Changelog
+
+## 0.2.0 — 2026-12-11
+
+- Added DLNA music-server discovery and browsing of artists, albums, tracks and artwork.
+- Added direct playback on the SR11 from a selected server, with pause, skip, seek and an application-managed queue.
+- Initial DLNA compatibility testing used MiniDLNA and FLAC files. Gapless transitions and DLNA mini player, favourites and history are not supported in this release.
+
+See the [0.2.0 release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.0) for setup, updating and known limitations.
+
+## 0.1.1 — 2026-12-11
+
+- Fixed the sidebar being hidden before the initial music library scan.
+- Existing libraries, favourites and history are preserved when updating.
+
+See the [0.1.1 release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.1.1) for update instructions.
+
+## 0.1.0 — 2026-12-11
+
+First public release.
+
+- Native macOS music library browser and playback controller for the FiiO SR11.
+- Local network discovery, library indexing, search and browsing by album, artist, track and genre.
+- Playback and queue controls, favourites and listening history.
+- Device-reported track and album audio information.
+- Optional cover artwork lookup, five appearance themes, mini player and menu bar controls.
+
+See the [0.1.0 release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.1.0) for requirements, installation details and known limitations.
+

@@ -1,183 +1,224 @@
-<img src="docs/icon.png" width="128" alt="Stream SR11's icon: a record and a tonearm">
+<p align="center">
+  <img src="docs/spectrum.svg" width="128" alt="Stream SR11 audio spectrum logo">
+</p>
 
-# Stream SR11
+<h1 align="center">Stream SR11</h1>
 
-A Mac app for browsing and playing the music stored in a FiiO SR11 network
-streamer, over your own home network.
+<p align="center"><strong>Digital music. Direct control.</strong></p>
+<p align="center">An independent native macOS controller for the FiiO SR11 network streamer.</p>
 
-**Unofficial.** This project is not made, supported or approved by FiiO. "FiiO"
-and "SR11" are used only to say which device the app works with. It does not
-change the SR11's firmware.
+<p align="center">
+  <a href="https://github.com/vociferousklang/stream-sr11/releases/latest"><img src="https://img.shields.io/github/v/release/vociferousklang/stream-sr11?label=Release&amp;color=526b82" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/macOS-14%2B-526b82" alt="macOS 14 or later">
+  <img src="https://img.shields.io/badge/Architecture-Apple%20silicon-526b82" alt="Apple silicon">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Licence-GPL--3.0--or--later-39776b" alt="GPL-3.0 or later"></a>
+</p>
+<p align="center">
+  <strong><a href="https://github.com/vociferousklang/stream-sr11/releases/latest">Download for macOS</a></strong> &nbsp;·&nbsp;
+  <a href="https://vociferousklang.github.io/stream-sr11/">Project website &amp; demo</a> &nbsp;·&nbsp;
+  <a href="#installation">Installation</a> &nbsp;·&nbsp;
+  <a href="https://github.com/vociferousklang/stream-sr11/issues">Support</a>
+</p>
 
-## What it does
+![Stream SR11 Listening Room with album artwork, playback controls and upcoming tracks](docs/screenshots/listening-room.webp)
 
-- Finds your SR11 on the network and reads its music library
-- Browses and searches songs, albums, artists and genres
-- Plays, pauses, skips and moves within a song, with a queue
-- Keeps favourites and a list of what you played
-- Remembers each song's length, sample rate, bit depth and DSD or PCM type once
-  you have played it, and sums them up on the album page
-- Looks up missing album covers when you ask it to
-- Finds DLNA music servers on your network, shows their artists, albums and
-  songs, and plays them on the SR11
-- Has a mini player, a menu bar control and a choice of colours
+## Overview
 
-It controls the SR11; the music still plays from the SR11 to your own DAC or
-amplifier. It does not play through the Mac or change the volume.
+Explore music stored on your FiiO SR11's attached drive or on a DLNA music server, manage playback and access audio information through a dedicated macOS interface. Stream SR11 communicates directly with the device over your local network.
 
-## Before you try it
+**The SR11 remains the playback device.** Audio is delivered to your existing DAC or amplifier, not played through your Mac. No firmware modification or changes to the music files are required.
 
-This is an early version. It was developed and tested with one SR11, one Mac and
-a library of about 6,750 songs. Other firmware versions, bigger libraries, other
-networks and older versions of macOS are untested. DLNA is new and was tested with
-one server, MiniDLNA, and FLAC files.
+Stream SR11 is free, open-source software developed independently of FiiO. It is not made, endorsed or supported by FiiO.
 
-You need:
+## Features
 
-- A Mac with Apple silicon and macOS 14 or later
-- A FiiO SR11 on the same network, with its music drive plugged in, or a DLNA
-  server on that network
-- FiiO Control, and any other app using the SR11, closed while Stream SR11 connects,
-  because the SR11 takes one app at a time
+| Area | Capabilities |
+| --- | --- |
+| **Music library** | Automatic device discovery, local library cache, artwork-led album browsing, artist and genre views, sorting, filtering and integrated search (Command-K). Browse the cached library even when the SR11 is offline. |
+| **Local playback** | Play, pause, skip, seek, build and reorder a queue, save favourites and revisit listening history. |
+| **Network music (DLNA)** | Discover music servers, browse artists, albums, tracks and covers, and play music directly from the server on the SR11 with playback controls and an application-managed queue. |
+| **Audio information (local library)** | Track duration, sample rate, bit depth and PCM/DSD format, with album-level summaries. Information accumulates from device-reported data during playback. |
+| **macOS experience** | Dedicated Listening Room, five appearance themes including adaptive Album Art, floating mini player and menu bar controls for local playback. |
+| **Artwork** | Optional on-demand retrieval of missing covers through MusicBrainz and the Cover Art Archive. |
+| **Privacy** | Local library storage, no accounts, analytics or tracking. |
 
-## Install
+## Screenshots
 
-1. Download the `.dmg` file from this project's
-   [Releases](https://github.com/vociferousklang/stream-sr11/releases) page
-   and open it.
-2. Drag **Stream SR11** onto **Applications**, then open it from there.
-3. Your Mac says Apple could not check the app. Checking needs a paid Apple
-   membership, which this free project does not have. Click **Done**, not
-   **Move to Bin**.
-4. In **System Settings > Privacy & Security**, scroll down to Security, click
-   **Open Anyway** and confirm with your password.
-5. If your Mac asks about devices on your local network, click **Allow**.
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/albums.webp" alt="Artwork-led album library with sorting and genre filters"><br><strong>Album library</strong></td>
+<td width="50%"><img src="docs/screenshots/album.webp" alt="Album details and device-reported audio information"><br><strong>Audio information</strong></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/queue.webp" alt="Playback queue with current track highlighted"><br><strong>Playback queue</strong></td>
+<td><img src="docs/screenshots/mini-album-art.webp" width="240" alt="Compact mini player with album artwork and controls"><br><strong>Mini player</strong></td>
+</tr>
+</table>
 
-The same steps, and how to remove the app, are in
-[Read Me First](macos/installer/Read%20Me%20First.txt) inside the download. Only
-install a copy that came from this page. Nothing else has to be installed.
+Screenshots show the local-library interface using a demonstration library with fictional artists, albums and artwork; they predate the DLNA interface. See the [project website](https://vociferousklang.github.io/stream-sr11/#video) for a video walkthrough and interactive theme previews.
 
-## Read your music library
+## System requirements
 
-Open the app and choose **Find My SR11**. The app listens for the SR11 on your
-network; you can also type its address. Then choose **Read My Music**. This only
-reads the music lists; it does not play or change anything. A few thousand songs
-take several minutes. Nothing is saved until the whole list has been read, so a
-scan that is cancelled or interrupted leaves your library as it was.
+| Component | Requirement |
+| --- | --- |
+| Mac | Apple silicon |
+| macOS | 14 (Sonoma) or later |
+| Network | Mac and FiiO SR11 on the same local network |
+| Music source | Music drive attached to the SR11 (LOCAL mode), or a DLNA music server on the same network (DLNA mode). |
+| Connection | Close FiiO Control and any other app using the SR11 before connecting; the device accepts one app connection at a time. |
 
-Then choose **Connect** to play.
+> [!NOTE]
+> This is an early public release, tested with one SR11, one Mac and approximately 6,750 tracks. Other firmware versions, larger libraries, different networks and older macOS versions remain untested. DLNA support was tested with one SR11, MiniDLNA and FLAC files; other servers and formats are not yet verified.
 
-After adding or removing music, choose **Library > Scan SR11 Again**. Disconnect
-first: the SR11 takes one connection at a time.
+## Installation
 
-If your router gives the SR11 a new address, choose **Library > Find My SR11**.
-The app compares some songs to check that it is the same SR11, so no new scan is
-needed. The app keeps one SR11's library at a time.
+1. Download the DMG from [GitHub Releases](https://github.com/vociferousklang/stream-sr11/releases/latest).
+2. Open the disk image, drag **Stream SR11** into Applications and launch it.
+3. Stream SR11 is not currently notarised by Apple. If macOS reports that Apple could not check the app, choose **Done**, not **Move to Bin**.
+4. In **System Settings → Privacy & Security**, scroll to Security, choose **Open Anyway** and confirm with your password if prompted.
+5. If asked, allow local network access.
 
-If two albums have exactly the same name, the SR11 cannot tell them apart, and
-the app shows their songs together.
+Only install copies from this project's GitHub releases. The application includes its required runtime; no separate Python installation is needed. See [Read Me First](macos/installer/Read%20Me%20First.txt) for the installation and removal guide included in the DMG.
 
-## Play from a DLNA server
+### Verify your download
 
-Turn the SR11's knob to **DLNA**, open **DLNA Servers** in the sidebar and choose
-a server. Play an album or a list with **Play**, or double-click a song to start
-there. Right-click for **Play Next** and **Add to Queue**.
+Each release provides a SHA-256 checksum alongside the installer. Download both files to the same directory, then run the following in Terminal from that directory (example for v0.2.0):
 
-- The SR11 plays either its own drive or DLNA, depending on the knob. Turn it back
-  to LOCAL for your library.
-- The queue is kept in the app, so leave the app open and the Mac awake. When you
-  quit, the SR11 ends with the song that plays or the one after it.
-- If you choose another song while paused, the old one plays for a second or two
-  first. The SR11 only takes a new song while it plays or is fully stopped.
-- There is a short pause between songs, so albums that run on without a break are
-  interrupted.
-- The mini player, favourites and history are only for the SR11's own drive.
+```bash
+shasum -a 256 -c Stream-SR11-0.2.0.dmg.sha256
+```
 
-## If something goes wrong
+An OK result indicates that the file matches the published checksum. A checksum is not a substitute for Apple notarisation or independent publisher authentication.
 
-Please [open an issue](https://github.com/vociferousklang/stream-sr11/issues)
-and say what you did, what you expected, what happened, your macOS version and
-your SR11's firmware version. Issues are public, so do not attach your library
-or safety log.
+## Getting started
 
-If songs never start, check that your DAC or amplifier is switched on and not in
-standby. The SR11 may choose a song but leave it paused until then.
+### Music on the SR11's attached drive
 
-If the app says a command is uncertain, the SR11 may or may not have acted on it.
-Check what it is playing before trying again.
+Turn the SR11's knob to **LOCAL**.
 
-## Build it yourself
+1. Open Stream SR11 and choose **Find My SR11**, or enter the device's local address.
+2. Choose **Read My Music** to index the music library. A few thousand tracks can take several minutes.
+3. Choose **Connect** to enable playback control.
 
-You need Xcode, opened once so that it can finish setting itself up.
+Library discovery and scanning are read-only with respect to the device. A replacement catalogue is saved only after a complete scan; cancellation or interruption leaves the existing library intact.
 
-First download the Python, Pillow and Mutagen that go inside the app, about
-29 MB. Each file is checked against its published fingerprint and kept in
-`macos/vendor`. The Mac's own Python is not changed.
+After adding or removing music, disconnect and choose **Library → Scan SR11 Again**. If the router assigns the device a new address, use **Library → Find My SR11**. The app compares sample tracks to identify the same device, so a full scan is not normally necessary.
+
+### Music from a DLNA server
+
+1. Turn the SR11's knob to **DLNA**.
+2. Open **DLNA Servers** in the sidebar and select a server.
+3. Select an album or list and choose **Play**, or double-click a track to begin there. Right-click for **Play Next** and **Add to Queue**.
+
+Keep Stream SR11 open and the Mac awake while listening: the application maintains the DLNA queue. Return the device to **LOCAL** to play music from its attached drive.
+
+## Known limitations
+
+### Local library
+
+- One SR11 library is retained at a time.
+- Albums with identical names are grouped together because the SR11 does not distinguish them.
+- A scan stops if the device fails to respond to a request in time. Your existing library is retained; retry the scan.
+- Cover artwork lookups may be slow when the metadata provider is busy.
+- Audio is not played through the Mac; the application does not control volume.
+
+### DLNA
+
+- Tested with MiniDLNA and FLAC files on one SR11. Compatibility with other servers, devices and formats is not established.
+- Keep the app open and the Mac awake for queue advancement. After quitting, playback ends with the current or following track.
+- Track changes while paused may briefly resume the previous track before switching; the SR11 accepts a new track while playing or fully stopped.
+- There is a short pause between tracks; gapless playback is not supported.
+- The mini player, favourites and listening history are currently limited to local-library playback.
+- If the SR11 stops responding, power-cycle the device.
+
+## Release history
+
+**New in 0.2.0:** DLNA music-server discovery, browsing and playback. See the [release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.0) for details and [CHANGELOG.md](CHANGELOG.md) for earlier releases.
+
+## Privacy and local data
+
+- The library, favourites, listening history and playback safety log are stored under `~/Library/Application Support/Stream SR11`.
+- The application communicates directly with the SR11 on your local network. It has no accounts, analytics or tracking.
+- In DLNA mode the application discovers servers and reads lists and covers from the selected server without modifying it or saving what it reads. The SR11 fetches the selected music directly from the server; the Mac sends the track address.
+- MusicBrainz artwork retrieval is initiated only on request. Artist, album and sometimes track names are sent to MusicBrainz, with images retrieved from the Cover Art Archive. These services also receive your internet address.
+- The safety log records commands that were sent but not confirmed, preventing blind replay of uncertain commands. Do not delete it.
+- The application does not modify the device firmware or files on the attached music drive.
+
+For security-related reports, see [SECURITY.md](SECURITY.md).
+
+## Technical architecture
+
+```mermaid
+flowchart TD
+    UI["macOS · Swift / SwiftUI"] <-->|"Loopback HTTP / JSON + events"| Backend["Python control backend"]
+    Backend <-->|"Read and update local data"| Cache["Local library and user state"]
+    Backend <-->|"Local network · discovery and control"| SR11["FiiO SR11"]
+    Drive["Attached music drive"] --> SR11
+    Backend <-->|"Discovery and browsing"| Server["DLNA music server"]
+    Server -->|"Media stream in DLNA mode"| SR11
+    SR11 -->|"Digital audio"| HiFi["DAC / amplifier"]
+```
+
+The SwiftUI application provides the user interface; a bundled Python helper handles discovery, catalogue management and playback control. The helper exposes an authenticated loopback-only API to the Mac interface. The local device catalogue is stored in SQLite, separately from user-owned state. In DLNA mode the helper browses network music servers and manages the queue while the SR11 retrieves the audio directly.
+
+See [Architecture](docs/architecture.md) for component responsibilities and the playback safety model.
+
+## Building from source
+
+Use an Apple silicon Mac with Xcode installed and opened at least once. From the repository root, fetch the bundled Python runtime and artwork dependencies (approximately 29 MB). Downloads are checked against pinned SHA-256 fingerprints; the Mac's own Python installation is not modified.
 
 ```bash
 macos/fetch_python.sh
-```
-
-Then build:
-
-```bash
 macos/build_app.sh
 ```
 
-This runs the Mac tests and creates `macos/build/Stream SR11.app`. It does
-not install or open it. The app is not notarized by Apple.
+The build script runs the Swift tests and creates `macos/build/Stream SR11.app`. It does not install or open the application. The resulting app is not notarised.
 
-To make the disk image that people download, in `dist`:
+To create a distributable disk image in `dist`:
 
 ```bash
 macos/make_installer.sh
 ```
 
-## Run the tests
+## Development and testing
 
-None of the tests contact an SR11.
+The repository includes Python and Swift unit tests and a simulated SR11. Tests do not contact real SR11 hardware.
+
+From the repository root, after fetching the runtime:
 
 ```bash
 macos/vendor/python/bin/python3 -B -m unittest discover -s tests
+(cd macos && swift test)
 ```
 
-```bash
-cd macos && swift test
-```
-
-To try the DLNA page without a server, start a pretend one, together with a
-silent pretend SR11 in DLNA mode. Only this Mac can reach them:
-
-```bash
-macos/vendor/python/bin/python3 -B -m tests.fake_dlna
-```
-
-To try scanning without an SR11, start a pretend one with an invented library
-and choose `127.0.0.1` in the app. It is announced on this Mac only:
+For local discovery and catalogue testing with a fictional music library:
 
 ```bash
 macos/vendor/python/bin/python3 -B -m tests.fake_sr11 --songs 3000 --delay 0.02
 ```
 
-## Your data and privacy
+Choose `127.0.0.1` in the app. The simulated device is announced on the local Mac only.
 
-- The library, favourites, history and safety log stay on your Mac, in
-  `~/Library/Application Support/Stream SR11`.
-- The app talks to the SR11 directly on your network. It has no accounts,
-  analytics or tracking.
-- When you open **DLNA Servers**, the app asks your network which music servers
-  are there, then reads lists and covers from the one you choose. It does not
-  change anything on the server or save what it reads. When you play a song, the
-  app gives its address to the SR11, which fetches it from the server itself.
-- Looking up cover art happens only when you ask for it. It sends artist, album
-  and sometimes track names to MusicBrainz, and fetches covers from the Cover Art
-  Archive. Like any website, they also see your internet address.
-- The safety log records commands that were sent to the SR11 but not confirmed,
-  so that the app never repeats one blindly. Do not delete it.
+For DLNA testing without physical hardware, run the local simulated music server and silent renderer:
 
-## Licence
+```bash
+macos/vendor/python/bin/python3 -B -m tests.fake_dlna
+```
 
-Copyright © 2026 Vociferous Klang. Free software under the GNU General Public
-License, version 3 or (at your option) any later version. See
-[LICENSE](LICENSE). It comes with no warranty. Other people's software included in
-the app is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development and fixture guidance.
+
+## Support and contributing
+
+For playback that does not start, first check that your DAC or amplifier is powered on and not in standby. If the app reports an uncertain command, check the SR11's actual playback state before retrying.
+
+To report a reproducible problem or suggest an improvement, [open an issue](https://github.com/vociferousklang/stream-sr11/issues). Include the application, macOS and SR11 firmware versions, expected and actual behaviour, and steps to reproduce. For DLNA issues, include the server software and audio format.
+
+Issues are public. Do not attach a real music library, safety log, packet capture or private network information. See [contribution guidance](CONTRIBUTING.md) before opening a pull request.
+
+## Licence and acknowledgements
+
+Copyright © 2026 Vociferous Klang. Stream SR11 is free software under the [GNU General Public License, version 3 or later](LICENSE), without warranty.
+
+Bundled third-party components are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). MusicBrainz and the Cover Art Archive provide optional artwork metadata and images.
+
+“FiiO” and “SR11” identify compatible hardware only. This is an independent project and is not affiliated with, endorsed or supported by FiiO.
