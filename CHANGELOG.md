@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 — 2026-12-11
+
+- Fixed the sidebar being hidden before the initial music library scan.
+- Existing libraries, favourites and history are preserved when updating.
+
+See the [0.1.1 release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.1.1) for update instructions.
+
 ## 0.1.0 — 2026-12-11
 
 First public release.
