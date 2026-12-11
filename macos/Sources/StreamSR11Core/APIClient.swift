@@ -628,6 +628,49 @@ public final class StreamSR11APIClient: @unchecked Sendable {
         return data
     }
 
+    // --- DLNA servers on the home network ------------------------------
+
+    /// Takes up to about 12 seconds when nothing answers.
+    public func searchDlna() async throws -> DlnaSearchResponse {
+        try await post("/v1/local/dlna/search", body: [:], timeout: 60)
+    }
+
+    public func browseDlna(server: String, objectID: String,
+                           offset: Int) async throws -> DlnaPage {
+        try await get("/v1/local/dlna/browse", query: [
+            URLQueryItem(name: "server", value: server),
+            URLQueryItem(name: "id", value: objectID),
+            URLQueryItem(name: "offset", value: String(offset)),
+        ], timeout: 45)
+    }
+
+    public func dlnaArt(_ key: String) async throws -> Data {
+        let request = try makeRequest(
+            path: "/v1/local/dlna/art",
+            query: [URLQueryItem(name: "key", value: key)], timeout: 30,
+        )
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse,
+              http.statusCode == 200 else {
+            throw StreamSR11APIError.transport("The cover could not be read.")
+        }
+        return data
+    }
+
+    public func dlnaPlayer() async throws -> DlnaPlayerStatus {
+        try await get("/v1/local/dlna/player")
+    }
+
+    public func dlnaQueue() async throws -> DlnaQueue {
+        try await get("/v1/local/dlna/player/queue")
+    }
+
+    /// Finding the SR11 and reading a long list first can take a while.
+    public func dlnaPlayer(_ command: DlnaCommand) async throws -> DlnaPlayerStatus {
+        try await post("/v1/local/dlna/player/\(command.name)",
+                       body: command.body, timeout: 90)
+    }
+
     private func get<T: Decodable>(_ path: String,
                                    query: [URLQueryItem] = [],
                                    timeout: TimeInterval = 15) async throws -> T {

@@ -11,6 +11,7 @@ struct StreamSR11App: App {
             ContentView()
                 .appearancePalette()
                 .environmentObject(model)
+                .environmentObject(model.dlnaPlayer)
                 .task {
                     appDelegate.model = model
                     await model.start()

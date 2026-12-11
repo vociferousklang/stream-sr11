@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 — 2026-12-11
+
+- Added DLNA music-server discovery and browsing of artists, albums, tracks and artwork.
+- Added direct playback on the SR11 from a selected server, with pause, skip, seek and an application-managed queue.
+- Initial DLNA compatibility testing used MiniDLNA and FLAC files. Gapless transitions and DLNA mini player, favourites and history are not supported in this release.
+
+See the [0.2.0 release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.0) for setup, updating and known limitations.
+
 ## 0.1.1 — 2026-12-11
 
 - Fixed the sidebar being hidden before the initial music library scan.
@@ -19,6 +27,3 @@ First public release.
 
 See the [0.1.0 release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.1.0) for requirements, installation details and known limitations.
 
-## Planned
-
-DLNA support is planned but not implemented. No release date has been announced.

@@ -14,7 +14,20 @@ struct SetupView: View {
         (model.scanStatus?.state ?? .idle) != .idle || model.scanMessage != nil
     }
 
+    /// Scrolls, so that its height never counts towards the window's. Measured
+    /// at the window's minimum width, the wrapping text made the window's
+    /// content far too tall, which pushed the sidebar's list out of view.
     var body: some View {
+        GeometryReader { space in
+            ScrollView {
+                page
+                    .frame(maxWidth: .infinity, minHeight: space.size.height)
+            }
+        }
+        .task { await model.refreshScanStatus() }
+    }
+
+    private var page: some View {
         VStack(spacing: 18) {
             Image(systemName: "hifispeaker")
                 .font(.system(size: 34, weight: .light))
@@ -30,8 +43,6 @@ struct SetupView: View {
         }
         .frame(maxWidth: 480)
         .padding(40)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task { await model.refreshScanStatus() }
     }
 
     private func heading(_ text: String) -> some View {

@@ -11,7 +11,7 @@ Feedback, reproducible bug reports and focused improvements are welcome.
 
 ## Development
 
-Use the setup and build instructions in [README.md](README.md#building-from-source). Run the Python and Swift suites described under [Development and testing](README.md#development-and-testing). The simulated SR11 can exercise catalogue discovery without hardware.
+Use the setup and build instructions in [README.md](README.md#building-from-source). Run the Python and Swift suites described under [Development and testing](README.md#development-and-testing). The simulated SR11 can exercise catalogue discovery without hardware; the simulated DLNA server and renderer can exercise the network music interface.
 
 Include regression tests for behaviour changes where practical. For hardware-specific changes, describe the device and firmware tested and clearly distinguish simulated from real-device results.
 
