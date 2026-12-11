@@ -28,7 +28,7 @@ Explore music stored on your FiiO SR11's attached drive or on a DLNA music serve
 
 **The SR11 remains the playback device.** Audio is delivered to your existing DAC or amplifier, not played through your Mac. No firmware modification or changes to the music files are required.
 
-Stream SR11 is free, open-source software developed independently of FiiO. It is not made, endorsed or supported by FiiO.
+Stream SR11 is free, open-source software developed independently of FiiO. See [Independence and trademarks](#independence-and-trademarks).
 
 ## Features
 
@@ -227,4 +227,8 @@ Copyright © 2026 Vociferous Klang. Stream SR11 is free software under the [GNU 
 
 Bundled third-party components are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). MusicBrainz and the Cover Art Archive provide optional artwork metadata and images.
 
-“FiiO” and “SR11” identify compatible hardware only. This is an independent project and is not affiliated with, endorsed or supported by FiiO.
+## Independence and trademarks
+
+Stream SR11 is an independent, unofficial application developed to provide interoperability with the FiiO SR11 network audio transport.
+
+Stream SR11 is not affiliated with, endorsed by or sponsored by FiiO. FiiO and its associated product names are trademarks of their respective owners and are referenced solely to identify compatible hardware.
