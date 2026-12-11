@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.2 — 2026-12-11
+
+- Added credits for FreeType, the Independent JPEG Group, MusicBrainz and the Cover Art Archive.
+- The project's web address is now part of the standard identification sent with every artwork lookup. The app already sent it.
+- No changes to playback, the library or DLNA.
+
+See the [0.2.2 release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.2) for update instructions.
+
 ## 0.2.1 — 2026-12-11
 
 - Replaced the app icon with the seven-bar spectrum mark used on the project page and website.
