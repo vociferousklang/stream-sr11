@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Stream SR11 — macOS controller for the FiiO SR11</title>
-<meta name="description" content="Explore your music library and control playback on the FiiO SR11 network streamer with Stream SR11, a free, independent macOS application.">
+<meta name="description" content="Stream SR11 is a free, independent native macOS controller for the FiiO SR11. Browse your attached music drive or DLNA music servers and control playback on your hi-fi.">
 <link rel="icon" type="image/svg+xml" href="img/spectrum.svg">
 <link rel="canonical" href="https://vociferousklang.github.io/stream-sr11/">
 <meta property="og:title" content="Stream SR11">
-<meta property="og:description" content="Digital music. Direct control. An independent macOS controller for the FiiO SR11 network streamer.">
+<meta property="og:description" content="Digital music. Direct control. A native macOS music library and DLNA controller for the FiiO SR11 network streamer.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://vociferousklang.github.io/stream-sr11/">
 <meta property="og:image" content="https://vociferousklang.github.io/stream-sr11/img/listening-room.webp">
@@ -115,89 +115,180 @@ footer nav{gap:4px 24px;padding-block:0 16px}
  .minis img:nth-child(3){display:none}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Studio Graphite: shared brand palette, native system type, artwork-first layout. */
+:root{--silver:#bac5ca;--muted:#a9b9c0;--surface:#fff;--brand-link:#17645f}
+body{font-size:16px;line-height:1.65}
+h1,h2{font-weight:650;letter-spacing:-.045em}
+h1{font-size:clamp(42px,4.7vw,66px);line-height:1.04}
+h2{font-size:clamp(28px,3.2vw,42px)}
+p{max-width:66ch}
+.wrap{max-width:1320px}
+.band{padding-block:clamp(42px,5.5vw,76px)}
+a{color:var(--brand-link)}
+.skip-link{position:absolute;top:8px;left:12px;z-index:5;transform:translateY(-160%);background:var(--paper);color:var(--ink);padding:10px 14px;border-radius:6px}
+.skip-link:focus{transform:translateY(0)}
+header{background:radial-gradient(ellipse at 82% 35%,#293b45 0%,#1b252b 38%,#111619 78%)}
+header nav{border-bottom:1px solid #ffffff1c;gap:12px 22px}
+header nav .brand{font-size:20px;letter-spacing:-.025em}
+header nav>a:not(.brand){color:#d4dfe2}
+.hero{grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:clamp(26px,4vw,60px);padding-block:clamp(40px,5vw,70px) clamp(36px,5vw,66px)}
+.hero .intro{font-size:clamp(19px,2vw,22px);line-height:1.45}
+.hero .detail{color:var(--silver)}
+.stage{align-self:center}
+.stage .shot{border-color:#53666e;box-shadow:0 20px 55px #0006}
+.stage-caption{font-size:12px;color:var(--muted);text-align:center;max-width:none;margin:10px 0 0}
+.btn{min-height:48px;border-radius:8px}
+.highlights{background:var(--surface)}
+.highlights .wrap{gap:20px;padding-block:22px}
+.highlights .wrap>div+div{border-left:1px solid var(--line);padding-left:24px}
+.sources{background:var(--paper)}
+.lead{font-size:17px;color:var(--soft);margin-top:16px}
+.source-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:28px}
+.source-card{padding:clamp(20px,2.6vw,32px);background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.source-card h3{font-size:22px;letter-spacing:-.025em;margin:12px 0 8px}
+.source-card p{color:var(--soft)}
+.source-card a{font-weight:600}
+.mode-label{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:650;color:var(--brand-link);letter-spacing:.025em}
+.mode-label svg{width:21px;height:21px;flex:none}
+.source-note{color:var(--soft);font-size:14px;margin:16px 0 0;max-width:none}
+.pair .eyebrow{margin:0 0 10px}
+.pair .eyebrow+h2{margin-bottom:14px}
+.white{background:var(--surface)}
+.themes{background:linear-gradient(155deg,#29343a 0%,#111619 60%)}
+.themes .eyebrow,.setup .eyebrow{color:var(--accent);margin:0 0 10px}
+.themes .top{align-items:start;gap:22px}
+.themes .top>div:first-child{flex:1 1 420px}
+.pick{align-self:end;flex:0 1 460px}
+.pick button{min-height:44px;border-radius:8px}
+.themes #look{width:100%;box-shadow:0 16px 40px #0004}
+.themes .theme-caption{font-size:14px;text-align:center;margin:14px auto 0}
+.demo video{max-width:1040px;margin:auto;aspect-ratio:16/9;object-fit:contain}
+.setup .cols{margin-top:26px}
+.setup-modes .source-card{background:#202b31;border-color:#516068;scroll-margin-top:20px}
+.setup-modes .source-card h3{font-size:20px;margin-top:0}
+.setup-modes .source-card p{color:#d2dde0;margin-bottom:12px}
+.setup-modes .source-card p:last-child{margin-bottom:0}
+.next{background:var(--surface);border-color:var(--line)}
+.next p{color:var(--soft)}
+.end{background:#dcebea;border-top:1px solid #c4d6d3}
+.end p{color:#506068;margin:12px 0 0}
+footer p:last-child{margin-bottom:0}
+@media(max-width:960px){.hero{grid-template-columns:minmax(0,1fr)}.hero>div:first-child{max-width:740px}.stage{margin-top:8px}.stage .shot{max-width:100%}}
+@media(max-width:600px){.source-grid{grid-template-columns:minmax(0,1fr)}.highlights .wrap>div+div{border-left:0;border-top:1px solid var(--line);padding:14px 0 0}.pick{flex:1 1 auto}.minis{grid-template-columns:repeat(3,minmax(0,1fr))}.minis img:nth-child(3){display:block}}
+@media(prefers-color-scheme:dark){
+ :root{color-scheme:dark;--paper:#151c21;--surface:#1e282e;--ink:#f2f5f5;--soft:#b4c2c8;--line:#3a4951;--brand-link:#8cd8cf}
+ .eyebrow{color:var(--accent)}
+ .end{background:#25343a;border-color:#465961}
+ .end p{color:#bac5ca}
+ .end .btn{background:var(--accent);color:#132623}
+ .end .btn:hover{background:#a4e9e1}
+ .skip-link{background:var(--surface)}
+}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#content">Skip to content</a>
 <header>
  <div class="wrap">
   <nav aria-label="Main">
    <a class="brand" href="#top"><img src="img/spectrum.svg" width="36" height="36" alt="">Stream SR11</a>
-   <a href="#video">Demo</a>
    <a href="#tour">Features</a>
+   <a href="#network">DLNA</a>
+   <a href="#video">Demo</a>
    <a href="#install">Installation</a>
    <a href="#good-to-know">Support</a>
    <a href="https://github.com/vociferousklang/stream-sr11">GitHub</a>
   </nav>
   <div class="hero" id="top">
    <div>
-    <p class="eyebrow">Designed for the FiiO SR11</p>
-    <h1>Your music. Your system. Your Mac.</h1>
-    <p class="intro">A native macOS application for exploring your music library and controlling playback on the FiiO SR11 network streamer.</p>
-    <p class="detail">Artwork-led browsing, detailed audio information and direct control over your local network. Playback stays on your SR11 and existing audio system.</p>
+    <p class="eyebrow">Native macOS · FiiO SR11</p>
+    <h1>Digital music.<br>Direct control.</h1>
+    <p class="intro">Explore your music library and control your FiiO SR11 from your Mac.</p>
+    <p class="detail">Browse music on the SR11’s attached drive or a DLNA server, build your listening queue and enjoy playback through your existing hi-fi system.</p>
     <div class="btns">
      <a class="btn" href="https://github.com/vociferousklang/stream-sr11/releases/download/v0.2.0/Stream-SR11-0.2.0.dmg">Download for macOS</a>
-     <a class="btn alt" href="https://github.com/vociferousklang/stream-sr11">View on GitHub</a>
+     <a class="btn alt" href="#video">Watch the demo</a>
     </div>
-    <p class="small">Free and open source · Version 0.2.0 · Apple silicon · macOS 14 or later.<br>Independent, unofficial software. <a href="#install">Installation guide</a>.</p>
+    <p class="small">Version 0.2.0 · Free &amp; open source<br>Apple silicon · macOS 14 or later · <a href="#install">Installation guide</a></p>
    </div>
    <div class="stage">
-    <img class="shot" src="img/listening-room.webp" width="2000" height="1250" alt="The Listening Room: a large album cover, the song that is playing, play controls, and the next songs in a list">
+    <img class="shot" src="img/listening-room.webp" width="2000" height="1250" fetchpriority="high" alt="Stream SR11 Listening Room with album artwork, playback controls and the upcoming queue">
+    <p class="stage-caption">The Listening Room · Local playback</p>
    </div>
   </div>
  </div>
 </header>
 
-<main>
+<main id="content">
 <section class="highlights" aria-label="Key benefits"><div class="wrap">
- <div><strong>Direct network control</strong><span>Playback on your SR11, not your Mac.</span></div>
- <div><strong>Your own music library</strong><span>Browse, search and organise your listening.</span></div>
- <div><strong>Independent and open source</strong><span>No accounts, analytics or tracking.</span></div>
+ <div><strong>Direct hardware playback</strong><span>Your SR11 plays the music. Your Mac controls it.</span></div>
+ <div><strong>Two music sources</strong><span>Attached storage and DLNA music servers.</span></div>
+ <div><strong>Independent and open source</strong><span>No accounts, subscriptions or tracking.</span></div>
 </div></section>
-<section class="band white" id="video">
+
+<section class="band sources" id="network">
  <div class="wrap">
-  <h2>Stream SR11 in action</h2>
-  <p style="margin:14px 0 30px">A 46-second captioned walkthrough of library browsing, playback control, search and favourites.</p>
-  <video controls playsinline preload="none" width="1920" height="1080" poster="img/demo-poster.jpg" aria-label="Captioned demonstration of Stream SR11: browsing albums, playing a song, seeking, skipping, searching and favourites"><source src="img/demo.mp4" type="video/mp4"></video>
+  <p class="eyebrow">Local and network music</p>
+  <h2>Two ways to listen. One hi-fi system.</h2>
+  <p class="lead">Choose how your music reaches the SR11. Stream SR11 controls playback; the audio does not pass through your Mac.</p>
+  <div class="source-grid">
+   <article class="source-card">
+    <div class="mode-label"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 14h18m-14 2.5h2"/></svg> LOCAL mode</div>
+    <h3>Music on your SR11</h3>
+    <p>Explore the music stored on the connected USB drive. Build a local catalogue, browse album artwork, search your collection and revisit your favourites.</p>
+    <a href="#local-setup">Set up local playback</a>
+   </article>
+   <article class="source-card">
+    <div class="mode-label"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="6" rx="1"/><rect x="2" y="15" width="8" height="6" rx="1"/><rect x="14" y="15" width="8" height="6" rx="1"/><path d="M12 9v3m-6 3v-3h12v3"/></svg> DLNA mode · New in 0.2.0</div>
+    <h3>Music on your network</h3>
+    <p>Discover DLNA music servers, such as a compatible NAS or computer. Browse artists, albums and tracks, then play them directly on the SR11 using an application-managed queue.</p>
+    <a href="#dlna-setup">Set up DLNA playback</a>
+   </article>
+  </div>
+  <p class="source-note">Initial DLNA support was tested with MiniDLNA and FLAC files. See <a href="#compatibility">current compatibility and limitations</a>.</p>
  </div>
 </section>
 
-<section class="band" id="tour">
+<section class="band white" id="tour">
  <div class="wrap">
   <div class="pair">
    <div>
+    <p class="eyebrow">Your collection</p>
     <h2>Explore your music library</h2>
-    <p>Navigate your digital music collection through an artwork-led interface, with dedicated views for albums, artists, tracks and genres. Sort and filter albums to suit your collection.</p>
-    <p>Your library is cached locally, allowing you to explore your collection even when the SR11 is offline.</p>
+    <p>Discover familiar favourites and forgotten albums in an artwork-led library. Browse by album, artist, track or genre, with sorting and filtering to help you find what you want to hear.</p>
+    <p>The local library is cached on your Mac, so you can browse it even when the SR11 is offline.</p>
    </div>
    <img class="shot" src="img/albums.webp" width="1800" height="1153" loading="lazy" alt="The Albums page: a grid of album covers with genre and sorting menus">
   </div>
  </div>
 </section>
 
-<section class="band white">
+<section class="band">
  <div class="wrap">
   <div class="pair flip">
    <div>
-    <h2>Understand your audio</h2>
-    <p>Access track duration, sample rate, bit depth and PCM or DSD format, with technical summaries on album pages.</p>
-    <p>These details accumulate as you listen and are based on information reported by the SR11 during playback.</p>
+    <p class="eyebrow">Audio information</p>
+    <h2>Know your source</h2>
+    <p>See track duration, sample rate, bit depth and PCM or DSD format, with technical summaries for albums in your local library.</p>
+    <p>Information is collected from the SR11 as you listen. It describes the reported source, not an independent measurement of the digital audio output.</p>
    </div>
    <img class="shot" src="img/album.webp" width="1800" height="1125" loading="lazy" alt="An album page with its cover, a technical summary showing 24-bit, 96 kHz, and its list of songs">
   </div>
  </div>
 </section>
 
-<section class="band">
+<section class="band white">
  <div class="wrap two">
   <div>
    <img class="shot" src="img/search.webp" width="1400" height="897" loading="lazy" alt="Search results for the word glass, showing a matching album and songs">
    <h3>Instant library search</h3>
-   <p>Search across tracks, albums, artists and genres from a single interface. Press Command-K from anywhere in the app.</p>
+   <p>Find tracks, albums, artists and genres in your local library with a single search. Press Command-K to open search.</p>
   </div>
   <div>
    <img class="shot" src="img/queue.webp" width="1400" height="897" loading="lazy" alt="The Play Queue with nine songs and the current one highlighted">
    <h3>Flexible playback control</h3>
-   <p>Play an album, build and reorder your queue, save favourites and return to recently played music.</p>
+   <p>Play an album, arrange the local playback queue, save favourites and rediscover recently played music.</p>
   </div>
  </div>
 </section>
@@ -206,26 +297,29 @@ footer nav{gap:4px 24px;padding-block:0 16px}
  <div class="wrap">
   <div class="top">
    <div>
-    <h2>Personalise your listening experience</h2>
-    <p>Choose from five interface themes, including the dynamic Album Art theme, which adapts to the artwork of the currently playing music. The Listening Room puts artwork and playback at the centre of the experience.</p>
+    <p class="eyebrow">The Listening Room</p>
+    <h2>Make the room your own</h2>
+    <p>Five appearance themes, from understated Graphite to warm Valve and adaptive Album Art. Choose a theme below to preview the local playback interface.</p>
    </div>
    <div class="pick" role="group" aria-label="Choose an appearance theme">
-    <button type="button" data-t="album-art" aria-pressed="true" style="--c:#c08f3a"><i></i>Album Art</button>
+    <button type="button" data-t="album-art" aria-pressed="false" style="--c:#c08f3a"><i></i>Album Art</button>
     <button type="button" data-t="neon-frost" aria-pressed="false" style="--c:linear-gradient(135deg,#7b2a78,#2b8fa5)"><i></i>Neon Frost</button>
-    <button type="button" data-t="graphite" aria-pressed="false" style="--c:#4a4a4d"><i></i>Graphite</button>
+    <button type="button" data-t="graphite" aria-pressed="true" style="--c:#4a4a4d"><i></i>Graphite</button>
     <button type="button" data-t="valve" aria-pressed="false" style="--c:#8a4a1c"><i></i>Valve</button>
     <button type="button" data-t="daylight" aria-pressed="false" style="--c:#eee9fb"><i></i>Daylight</button>
    </div>
   </div>
-  <img id="look" src="img/theme-album-art.webp" width="1600" height="1000" loading="lazy" alt="The Listening Room in the Album Art look">
+  <img id="look" src="img/theme-graphite.webp" width="1600" height="1000" loading="lazy" alt="The Listening Room in the Graphite theme">
+  <p class="theme-caption" id="theme-caption" aria-live="polite">Graphite — a quiet, neutral backdrop for your collection.</p>
  </div>
 </section>
 
 <section class="band white">
  <div class="wrap mini">
   <div>
-   <h2>Compact playback controls</h2>
-   <p style="margin-top:18px">Keep artwork, progress and playback controls within reach using a floating mini player that can stay above other windows, or control playback directly from the macOS menu bar.</p>
+   <p class="eyebrow">Native macOS</p>
+   <h2>Music, always within reach</h2>
+   <p style="margin-top:18px">For local playback, keep artwork and transport controls nearby with a floating mini player or use the macOS menu bar. The main library window can stay out of the way while you work.</p>
   </div>
   <div class="minis">
    <img class="shot" src="img/mini-album-art.webp" width="600" height="668" loading="lazy" alt="The mini player in the Album Art look">
@@ -235,54 +329,76 @@ footer nav{gap:4px 24px;padding-block:0 16px}
  </div>
 </section>
 
+<section class="band demo" id="video">
+ <div class="wrap">
+  <p class="eyebrow">A closer look</p>
+  <h2>Stream SR11 in action</h2>
+  <p style="margin:14px 0 30px">A 46-second captioned walkthrough of local library browsing, playback, search and favourites. Recorded before DLNA support was introduced.</p>
+  <video controls playsinline preload="none" width="1920" height="1080" poster="img/listening-room.webp" aria-label="Captioned demonstration of Stream SR11: browsing albums, playing a song, seeking, skipping, searching and favourites"><source src="img/demo.mp4" type="video/mp4"></video>
+ </div>
+</section>
+
 <section class="band setup" id="install">
  <div class="wrap">
-  <h2>Installation and configuration</h2>
+  <p class="eyebrow">Get started</p>
+  <h2>Set up Stream SR11</h2>
   <div class="cols">
    <div>
     <h3>System requirements</h3>
     <ul>
      <li>A Mac with Apple silicon and macOS 14 or later</li>
-     <li>A FiiO SR11 on the same home network, with its music drive plugged in, or a DLNA server on that network</li>
-     <li>FiiO Control and any other apps using the SR11 closed before connecting; the device supports one app connection at a time</li>
+     <li>A FiiO SR11 on the same local network as your Mac</li>
+     <li>A music drive attached to the SR11, or a DLNA music server on the network</li>
+     <li>For local playback, close FiiO Control and other apps using the SR11 before connecting</li>
     </ul>
     <h3>Why macOS displays a warning</h3>
-    <p>Stream SR11 is not currently notarised by Apple, so macOS may display a security warning. Only install copies from the <a href="https://github.com/vociferousklang/stream-sr11/releases">official project releases</a>. The <a href="https://github.com/vociferousklang/stream-sr11">full source code</a> is available for inspection.</p>
+    <p>Stream SR11 is not currently notarised by Apple, so macOS may display a security warning. Only install copies from the <a href="https://github.com/vociferousklang/stream-sr11/releases">project’s GitHub releases</a>. The <a href="https://github.com/vociferousklang/stream-sr11#verify-your-download">SHA-256 verification guide</a> and <a href="https://github.com/vociferousklang/stream-sr11">source code</a> are available on GitHub.</p>
    </div>
    <ol>
     <li><b>Download the disk image</b>Open the DMG and drag Stream SR11 into Applications, then launch the app from there.</li>
     <li><b>Review the macOS warning</b>If macOS says Apple could not check the app, choose Done rather than Move to Bin.</li>
     <li><b>Approve in Privacy &amp; Security</b>In System Settings, open Privacy &amp; Security, scroll to Security and choose Open Anyway. Confirm with your password if prompted.</li>
     <li><b>Allow local network access</b>If macOS asks whether Stream SR11 can access devices on your local network, click Allow.</li>
-    <li><b>Discover your SR11 and read the library</b>Choose Find My SR11, then Read My Music. A few thousand tracks can take several minutes. The scan reads the library only and does not alter the device or drive.</li>
-    <li><b>Connect and control playback</b>Once the library is available, choose Connect. If playback does not start, check that your DAC or amplifier is powered on and not in standby.</li>
    </ol>
+  </div>
+  <div class="source-grid setup-modes">
+   <article class="source-card" id="local-setup">
+    <h3>LOCAL · Attached music drive</h3>
+    <p>Turn the SR11’s knob to LOCAL. Choose <strong>Find My SR11</strong>, then <strong>Read My Music</strong> to index your library. When the scan completes, select <strong>Connect</strong>.</p>
+    <p>A few thousand tracks can take several minutes. The scan is read-only; an interrupted scan preserves the previous library.</p>
+   </article>
+   <article class="source-card" id="dlna-setup">
+    <h3>DLNA · Network music server</h3>
+    <p>Turn the SR11’s knob to DLNA. Open <strong>DLNA Servers</strong> in the sidebar and select your server. Play an album or track, or use the context menu to add music to the queue.</p>
+    <p>Leave Stream SR11 open and the Mac awake for queue advancement. Return the knob to LOCAL to use the attached drive.</p>
+   </article>
   </div>
  </div>
 </section>
 
 <section class="band" id="good-to-know">
  <div class="wrap">
+  <p class="eyebrow">Good to know</p>
   <h2>Compatibility, privacy and support</h2>
   <div class="facts">
-   <div><h3>Early public release</h3><p>Tested with one SR11, one Mac and a library of approximately 6,750 tracks. Other firmware versions, larger libraries and different network configurations remain untested.</p></div>
+   <div><h3>Early public release</h3><p>Local playback has been tested with one SR11, one Mac and approximately 6,750 tracks. Other firmware versions, larger libraries and network configurations remain untested.</p></div>
    <div><h3>Direct hardware playback</h3><p>Playback remains on the SR11 through your existing DAC or amplifier. Stream SR11 is a control interface: it does not output audio through the Mac or control volume.</p></div>
-   <div><h3>Local by design</h3><p>No accounts, analytics or tracking. Your library, favourites and history are kept on your Mac.</p></div>
-   <div><h3>On-demand artwork retrieval</h3><p>Only when you request a cover lookup, artist, album and sometimes track names are sent to MusicBrainz, and images are retrieved from the Cover Art Archive.</p></div>
+   <div><h3>Local by design</h3><p>No accounts, analytics or tracking. Your local library, favourites and history stay on your Mac. DLNA browsing reads lists and covers from your chosen server without saving them or modifying the server.</p></div>
+   <div><h3>Optional artwork lookup</h3><p>When you request a MusicBrainz cover lookup, artist, album and sometimes track names are sent to MusicBrainz; covers are retrieved from the Cover Art Archive. These services also receive your internet address.</p></div>
    <div><h3>Non-invasive device integration</h3><p>Stream SR11 does not change the SR11’s firmware or the files on your drive.</p></div>
-   <div><h3>Support and feedback</h3><p><a href="https://github.com/vociferousklang/stream-sr11/issues">Report it on GitHub</a> with what you did, what happened, and your macOS and SR11 firmware versions. Reports are public.</p></div>
+   <div><h3>Support and feedback</h3><p><a href="https://github.com/vociferousklang/stream-sr11/issues">Report an issue on GitHub</a> with steps to reproduce, macOS and SR11 firmware versions, and server software for DLNA issues. Reports are public; please omit private library and network data.</p></div>
   </div>
-  <div class="next">
-   <p class="eyebrow">New in 0.2.0</p>
-   <h3>Play from a DLNA server</h3>
-   <p>Find the DLNA music servers on your home network, browse their artists and albums, and play them on your SR11 with its knob turned to DLNA. The app keeps the queue, so leave it open while you listen, and expect a short pause between songs. DLNA support is new and has been tested with one server, MiniDLNA. New versions appear on the <a href="https://github.com/vociferousklang/stream-sr11/releases">releases page</a>.</p>
+  <div class="next" id="compatibility">
+   <h3>DLNA compatibility in v0.2.0</h3>
+   <p>Tested with one SR11, MiniDLNA and FLAC files. Other servers and formats are not yet verified. There is a short pause between tracks, and changing tracks while paused may briefly resume the previous track. The mini player, favourites and listening history currently apply to the local library only.</p>
+   <p><a href="https://github.com/vociferousklang/stream-sr11#known-limitations">Read all known limitations</a> · <a href="https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.0">Release notes</a></p>
   </div>
  </div>
 </section>
 
 <section class="end">
  <div class="wrap">
-  <h2>Rediscover your music collection</h2>
+  <div><h2>Ready to listen?</h2><p>Free, open-source native macOS control for your FiiO SR11.</p></div>
   <a class="btn" href="https://github.com/vociferousklang/stream-sr11/releases/download/v0.2.0/Stream-SR11-0.2.0.dmg">Download Stream SR11 for macOS</a>
  </div>
 </section>
@@ -293,21 +409,24 @@ footer nav{gap:4px 24px;padding-block:0 16px}
   <nav aria-label="Project links">
    <a href="https://github.com/vociferousklang/stream-sr11">Source code</a>
    <a href="https://github.com/vociferousklang/stream-sr11/releases">All versions</a>
-   <a href="https://github.com/vociferousklang/stream-sr11/issues">Report a problem</a>
+   <a href="https://github.com/vociferousklang/stream-sr11/issues">Report an issue</a>
+   <a href="https://github.com/vociferousklang/stream-sr11/blob/main/SECURITY.md">Security</a>
    <a href="https://github.com/vociferousklang/stream-sr11/blob/main/LICENSE">Licence</a>
   </nav>
   <p>Stream SR11 is an independently developed, unofficial project. It is not made, supported or approved by FiiO. “FiiO” and “SR11” identify the hardware the application is designed to work with.</p>
-  <p>Screenshots and video show the real application with a demonstration library. The artists, albums and artwork are fictional.</p>
+  <p>Screenshots and video show the actual local-library interface, using a fictional demonstration collection. They predate the DLNA interface.</p>
   <p>Copyright © 2026 Vociferous Klang. Free software under the GNU General Public License, version 3 or later, with no warranty.</p>
  </div>
 </footer>
 <script>
 {
- const look=document.getElementById('look'),buttons=[...document.querySelectorAll('.pick button')];
+ const look=document.getElementById('look'),caption=document.getElementById('theme-caption'),buttons=[...document.querySelectorAll('.pick button')];
+ const descriptions={'album-art':'Album Art — colours drawn from the current cover.','neon-frost':'Neon Frost — expressive violet and cyan.','graphite':'Graphite — a quiet, neutral backdrop for your collection.','valve':'Valve — warm amber tones inspired by hi-fi equipment.','daylight':'Daylight — a bright, understated appearance.'};
  for(const b of buttons)b.addEventListener('click',()=>{
   for(const x of buttons)x.setAttribute('aria-pressed',x===b);
   look.src='img/theme-'+b.dataset.t+'.webp';
   look.alt='The Listening Room with the '+b.textContent.trim()+' theme';
+  caption.textContent=descriptions[b.dataset.t];
  });
 }
 </script>
