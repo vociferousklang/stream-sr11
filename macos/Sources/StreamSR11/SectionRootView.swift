@@ -26,6 +26,8 @@ struct SectionRootView: View {
                 GenresView()
             case .queue:
                 QueueView()
+            case .dlna:
+                DlnaServersView()
             }
         }
         .navigationTitle(section.title)

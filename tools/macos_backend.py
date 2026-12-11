@@ -26,6 +26,8 @@ from streamsr11.device_folder import (  # noqa: E402
     DeviceFolder,
 )
 from streamsr11.discovery import DeviceFinder  # noqa: E402
+from streamsr11.dlna import DlnaBrowser  # noqa: E402
+from streamsr11.dlna_player import DlnaPlayer  # noqa: E402
 from streamsr11.enrichment import (  # noqa: E402
     ArtworkEnrichmentService,
     EnrichmentJobManager,
@@ -203,6 +205,7 @@ def main(argv=None):
         user_library = UserLibrary(
             library=library, store=user_store, recorder=recorder,
         )
+    dlna = None if offline_only else DlnaBrowser()
     api = LocalHTTPAPI(
         service=controller,
         config=HTTPAPIConfig(
@@ -217,6 +220,8 @@ def main(argv=None):
         user_library=user_library,
         scanner=None if offline_only else scanner,
         finder=None if offline_only else DeviceFinder(),
+        dlna=dlna,
+        dlna_player=None if dlna is None else DlnaPlayer(dlna),
     )
     stop = threading.Event()
 

@@ -20,6 +20,11 @@ struct SidebarView: View {
                         .tag(section)
                 }
             }
+            Section("Home Network") {
+                Label(AppModel.Section.dlna.title,
+                      systemImage: AppModel.Section.dlna.icon)
+                    .tag(AppModel.Section.dlna)
+            }
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .top, spacing: 0) {

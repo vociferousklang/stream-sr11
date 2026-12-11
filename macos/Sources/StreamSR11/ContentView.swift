@@ -83,13 +83,14 @@ struct ContentView: View {
 
     @ViewBuilder
     private var detail: some View {
-        if model.isBackendReady, model.hasNoLibrary {
+        if model.isBackendReady, model.hasNoLibrary, model.section != .dlna {
             SetupView()
         } else if model.isBackendReady {
             NavigationStack(path: $model.navigationPath) {
                 SectionRootView(section: model.section)
                     // The Listening Room has its own transport and progress.
-                    .libraryPageChrome(playbackBar: model.section != .listeningRoom)
+                    .libraryPageChrome(dlna: model.section == .dlna,
+                                       playbackBar: model.section != .listeningRoom)
                     .navigationDestination(for: AlbumSummary.self) { album in
                         AlbumDetailView(album: album).libraryPageChrome()
                     }
@@ -98,6 +99,9 @@ struct ContentView: View {
                     }
                     .navigationDestination(for: GenreSummary.self) { genre in
                         GenreDetailView(genre: genre).libraryPageChrome()
+                    }
+                    .navigationDestination(for: DlnaPlace.self) { place in
+                        DlnaListView(place: place).id(place).libraryPageChrome(dlna: true)
                     }
                     .navigationDestination(for: SearchGroupRoute.self) { route in
                         SearchGroupView(route: route).id(route).libraryPageChrome()
@@ -117,15 +121,16 @@ private extension View {
     ///
     /// Every page carries its own: in a split view's detail column, a page
     /// opened in the NavigationStack covers the whole column, including any
-    /// views placed around the stack.
-    func libraryPageChrome(playbackBar: Bool = true) -> some View {
+    /// views placed around the stack. The banner is about the SR11's own
+    /// library, so DLNA pages leave it out.
+    func libraryPageChrome(dlna: Bool = false, playbackBar: Bool = true) -> some View {
         VStack(spacing: 0) {
-            ConnectionBanner()
+            if !dlna { ConnectionBanner() }
             self
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if playbackBar {
-                NowPlayingBar()
+                PlaybackBar(onDlnaPage: dlna)
             }
         }
     }

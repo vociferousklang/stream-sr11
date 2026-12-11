@@ -7,7 +7,7 @@ import StreamSR11Core
 @MainActor
 final class AppModel: ObservableObject {
     enum Section: String, CaseIterable, Identifiable {
-        case listeningRoom, search, overview, favourites, recentlyPlayed, albums, artists, tracks, genres, queue
+        case listeningRoom, search, overview, favourites, recentlyPlayed, albums, artists, tracks, genres, queue, dlna
 
         var id: String { rawValue }
 
@@ -23,12 +23,13 @@ final class AppModel: ObservableObject {
             case .tracks: return "Tracks"
             case .genres: return "Genres"
             case .queue: return "Play Queue"
+            case .dlna: return "DLNA Servers"
             }
         }
 
         /// Library sections listed under "Library" in the sidebar.
         static var librarySections: [Section] {
-            allCases.filter { $0 != .listeningRoom && $0 != .search }
+            allCases.filter { $0 != .listeningRoom && $0 != .search && $0 != .dlna }
         }
 
         var icon: String {
@@ -43,6 +44,7 @@ final class AppModel: ObservableObject {
             case .tracks: return "music.note.list"
             case .genres: return "guitars"
             case .queue: return "list.bullet"
+            case .dlna: return "network"
             }
         }
     }
@@ -131,6 +133,16 @@ final class AppModel: ObservableObject {
     /// Address to offer when the scan sheet opens next.
     var scanAddress: String?
     @Published private(set) var finder: Finder = .idle
+
+    @Published private(set) var dlnaSearch: DlnaSearch = .notStarted
+    private let dlnaArtCache = NSCache<NSString, NSImage>()
+    let dlnaPlayer = DlnaPlayerModel()
+
+    enum DlnaSearch: Equatable {
+        case notStarted, searching
+        case finished(DlnaSearchResponse)
+        case failed(String)
+    }
 
     enum DeviceSheet: String, Identifiable {
         case scan, find
@@ -235,6 +247,7 @@ final class AppModel: ObservableObject {
 
     init() {
         artworkCache.countLimit = 800
+        dlnaArtCache.countLimit = 800
         backend.$state
             .receive(on: RunLoop.main)
             .sink { [weak self] state in
@@ -313,6 +326,7 @@ final class AppModel: ObservableObject {
             beginBackendSession()
             let client = StreamSR11APIClient(baseURL: baseURL, token: token)
             api = client
+            dlnaPlayer.reset(api: client)
             Task { await loadInitial(client) }
         case .failed(let message):
             didConnect = false
@@ -378,6 +392,8 @@ final class AppModel: ObservableObject {
         scanStatus = nil
         scanMessage = nil
         finder = .idle
+        dlnaSearch = .notStarted
+        dlnaArtCache.removeAllObjects()
         connectionRequestID = UUID()
         stopPlaybackPolling()
         searchTask?.cancel()
@@ -386,6 +402,7 @@ final class AppModel: ObservableObject {
     }
 
     private func endBackendSession() {
+        dlnaPlayer.reset(api: nil)
         stopPlaybackPolling()
         searchTask?.cancel()
         tracksTask?.cancel()
@@ -498,6 +515,48 @@ final class AppModel: ObservableObject {
         guard session == backendSession else { return }
         let addresses = search?.addresses ?? []
         finder = addresses.isEmpty ? .nothing : .found(addresses)
+    }
+
+    // --- DLNA servers --------------------------------------------------
+
+    func searchDlna() async {
+        guard let api, dlnaSearch != .searching else { return }
+        let session = backendSession
+        dlnaSearch = .searching
+        let outcome: DlnaSearch
+        do {
+            outcome = .finished(try await api.searchDlna())
+        } catch {
+            outcome = .failed(error.localizedDescription)
+        }
+        guard session == backendSession else { return }
+        dlnaSearch = outcome
+    }
+
+    func dlnaPage(_ place: DlnaPlace, offset: Int) async throws -> DlnaPage {
+        guard let api else { throw ModelError.backendUnavailable }
+        return try await api.browseDlna(
+            server: place.server.id, objectID: place.objectID, offset: offset,
+        )
+    }
+
+    func dlnaArt(_ key: String) async -> NSImage? {
+        if let cached = dlnaArtCache.object(forKey: key as NSString) { return cached }
+        guard let api, let data = try? await api.dlnaArt(key) else { return nil }
+        // Servers often send the full-size cover; keep only what is shown.
+        let image = await Task.detached { () -> CGImage? in
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil)
+            else { return nil }
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 520,
+            ] as CFDictionary)
+        }.value
+        guard let image else { return nil }
+        let picture = NSImage(cgImage: image, size: .zero)
+        dlnaArtCache.setObject(picture, forKey: key as NSString)
+        return picture
     }
 
     func forgetScanOutcome() {
@@ -631,6 +690,8 @@ final class AppModel: ObservableObject {
                 await refreshQueue()
             case .search:
                 if force { searchTextChanged(searchText) }
+            case .dlna:
+                if force { await searchDlna() }
             }
         } catch {
             guard session == backendSession else { return }

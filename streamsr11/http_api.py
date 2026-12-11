@@ -38,6 +38,7 @@ from .enrichment import (
     EnrichmentUnavailable,
 )
 from .discovery import FinderBusy
+from .dlna import PAGE as DLNA_PAGE, DlnaBusy, DlnaError, DlnaNotFound
 from .library_scan import ScanBusy
 from .library_store import LibraryNotFoundError
 from .queue import (
@@ -523,6 +524,12 @@ class _Handler(BaseHTTPRequestHandler):
         if path == "/v1/local/scan":
             self._send_json(200, self._scanner().status())
             return
+        if path in ("/v1/local/dlna/player", "/v1/local/dlna/player/queue"):
+            self._route_dlna_player_get(path)
+            return
+        if path.startswith("/v1/local/dlna/"):
+            self._route_dlna_get(path)
+            return
         library = self.server.api.cached_library
         if library is None:
             raise APIError(
@@ -702,6 +709,13 @@ class _Handler(BaseHTTPRequestHandler):
             return
         if path == "/v1/local/find":
             self._route_find_post()
+            return
+        if path == "/v1/local/dlna/search":
+            self._read_json()
+            self._send_dlna(self.server.api.dlna, lambda dlna: dlna.search())
+            return
+        if path.startswith("/v1/local/dlna/player/"):
+            self._route_dlna_player_post(path.rpartition("/")[2])
             return
         if path in ("/v1/local/scan", "/v1/local/scan/cancel",
                     "/v1/local/scan/address"):
@@ -1089,6 +1103,85 @@ class _Handler(BaseHTTPRequestHandler):
         except FinderBusy as exc:
             raise APIError(409, "find_busy", str(exc)) from exc
         self._send_json(200, result)
+
+    def _route_dlna_get(self, path):
+        params = parse_qs(urlparse(self.path).query, keep_blank_values=True)
+        if path == "/v1/local/dlna/browse":
+            self._send_dlna(self.server.api.dlna, lambda dlna: dlna.browse(
+                _query_long_text(params, "server"),
+                _query_long_text(params, "id"),
+                _query_int(params, "offset", 0, 0, 10_000_000),
+                _query_int(params, "limit", DLNA_PAGE, 1, 1000),
+            ))
+        elif path == "/v1/local/dlna/art":
+            self._send_dlna(
+                self.server.api.dlna, lambda dlna: dlna.art(_query_long_text(params, "key")),
+                picture=True,
+            )
+        else:
+            raise APIError(404, "not_found", "unknown endpoint")
+
+    def _route_dlna_player_get(self, path):
+        self._send_dlna(
+            self.server.api.dlna_player,
+            lambda player: player.queue() if path.endswith("/queue")
+            else player.status(),
+        )
+
+    def _route_dlna_player_post(self, action):
+        body = self._read_json()
+        if action in ("play", "add"):
+            place = (_required_long_text(body, "server"),
+                     _required_long_text(body, "id"),
+                     _optional_int(body, "position"))
+            if place[2] is not None and place[2] < 0:
+                raise APIError(422, "invalid_body", "position is invalid")
+            if action == "play":
+                def respond(player):
+                    return player.play(*place)
+            else:
+                upcoming = _optional_bool(body, "upcoming", False)
+
+                def respond(player):
+                    return player.add(*place, upcoming=upcoming)
+        elif action in ("pause", "resume", "next", "previous", "clear"):
+            def respond(player):
+                return getattr(player, action)()
+        elif action in ("jump", "remove"):
+            entry = _required_int(body, "entry")
+
+            def respond(player):
+                return getattr(player, action)(entry)
+        elif action == "seek":
+            position = _required_int(body, "position_ms")
+            if position < 0:
+                raise APIError(422, "invalid_body", "position_ms is invalid")
+
+            def respond(player):
+                return player.seek(position)
+        else:
+            raise APIError(404, "not_found", "unknown endpoint")
+        self._send_dlna(self.server.api.dlna_player, respond)
+
+    def _send_dlna(self, dlna, respond, *, picture=False):
+        """DLNA devices; nothing here uses the SR11's own connection."""
+        if dlna is None:
+            raise APIError(
+                503, "dlna_unavailable", "DLNA servers are not available",
+            )
+        try:
+            result = respond(dlna)
+        except DlnaBusy as exc:
+            raise APIError(409, "dlna_busy", str(exc)) from exc
+        except DlnaNotFound as exc:
+            raise APIError(404, "not_found", str(exc)) from exc
+        except DlnaError as exc:
+            raise APIError(502, "dlna_failed", str(exc)) from exc
+        if picture:
+            kind, data = result
+            self._send_bytes(200, data, kind)
+        else:
+            self._send_json(200, result)
 
     def _route_scan_post(self, path):
         scanner = self._scanner()
@@ -1558,6 +1651,21 @@ def _query_text(params, key, default):
     return value
 
 
+def _query_long_text(params, key):
+    """A required name chosen by a DLNA server, which can be a whole path."""
+    value = (params.get(key) or [""])[0]
+    if not value or len(value) > 8192:
+        raise APIError(422, "invalid_request", f"{key} is invalid")
+    return value
+
+
+def _required_long_text(body, name):
+    value = body.get(name)
+    if not isinstance(value, str) or not value or len(value) > 8192:
+        raise APIError(422, "invalid_body", f"{name} is invalid")
+    return value
+
+
 def _query_int(params, key, default, minimum, maximum):
     values = params.get(key)
     if not values:
@@ -1748,7 +1856,7 @@ class LocalHTTPAPI:
                  config: HTTPAPIConfig = HTTPAPIConfig(),
                  cached_library=None, enrichment=None,
                  enrichment_jobs=None, queue=None, user_library=None,
-                 scanner=None, finder=None):
+                 scanner=None, finder=None, dlna=None, dlna_player=None):
         if service is None and cached_library is None:
             raise ValueError("a service or cached library is required")
         if service is not None:
@@ -1777,6 +1885,8 @@ class LocalHTTPAPI:
         self.user_library = user_library
         self.scanner = scanner
         self.finder = finder
+        self.dlna = dlna
+        self.dlna_player = dlna_player
         self.shutdown_error = None
         self.config = config
         self.token = config.token or secrets.token_urlsafe(32)
@@ -1827,6 +1937,10 @@ class LocalHTTPAPI:
                 pass
         if self.finder is not None:
             self.finder.close()
+        if self.dlna_player is not None:
+            self.dlna_player.close()
+        if self.dlna is not None:
+            self.dlna.close()
         queue = getattr(self, "queue", None)
         if queue is not None and hasattr(queue, "close"):
             try:
