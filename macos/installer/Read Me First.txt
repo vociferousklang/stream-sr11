@@ -34,6 +34,9 @@ FIRST USE
    several minutes.
 3. Click Connect to play.
 
+If songs never start, check that your DAC or amplifier is switched on and not
+in standby.
+
 
 REMOVE
 

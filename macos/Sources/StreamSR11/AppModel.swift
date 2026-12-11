@@ -1496,7 +1496,7 @@ final class AppModel: ObservableObject {
             playbackProgress.update(nil)
             isPlaybackCommandInFlight = false
             playbackMessage = playbackUncertain
-                ? "Disconnected. A previous playback outcome remains uncertain; inspect the device."
+                ? "Disconnected. One command is not confirmed. Connect, then choose Resolve…"
                 : "Disconnected."
             // Uncertainty is not cleared by disconnect.
         } catch {

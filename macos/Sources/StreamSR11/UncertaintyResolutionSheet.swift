@@ -117,6 +117,13 @@ struct UncertaintyResolutionSheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
+                if intent.description.hasPrefix("select") {
+                    Text("If the song never started, check that your DAC or amplifier is switched on and not in standby. The SR11 may choose a song but leave it paused until then.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 Picker("What did the SR11 do?", selection: $decision) {
                     ForEach(UncertaintyDecision.allCases) { option in
                         Text(option.label).tag(option)

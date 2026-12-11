@@ -78,6 +78,9 @@ and say what you did, what you expected, what happened, your macOS version and
 your SR11's firmware version. Issues are public, so do not attach your library
 or safety log.
 
+If songs never start, check that your DAC or amplifier is switched on and not in
+standby. The SR11 may choose a song but leave it paused until then.
+
 If the app says a command is uncertain, the SR11 may or may not have acted on it.
 Check what it is playing before trying again.
 
