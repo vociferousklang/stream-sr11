@@ -27,7 +27,7 @@ from . import PROJECT_URL
 from .library_import import normalize_text
 
 
-VERSION = "0.2.2"
+VERSION = "0.2.3"
 def build_user_agent(contact: Optional[str] = None,
                      version: str = VERSION) -> str:
     """Build a provider User-Agent; the contact defaults to the project's page."""

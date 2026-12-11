@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.2.3 — 2026-12-11
 
 - Fixed colour schemes applying only to the Listening Room and mini player. Choosing a scheme now changes the whole app at once: sidebar, title bar, library pages, playback bar, sheets and Settings.
 - Removed the separate Mode setting (Automatic, Dark, Light). The scheme now decides: Daylight is light and the others are dark.
+- No changes to playback, the library or DLNA.
+
+See the [0.2.3 release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.3) for update instructions.
 
 ## 0.2.2 — 2026-12-11
 
