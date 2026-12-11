@@ -47,7 +47,7 @@ class CachedLibrary:
     """Read-only view over one catalogue generation and its artwork store."""
 
     def __init__(self, catalogue_path, *, profile_key: str = "sr11",
-                 artwork_db_path=None, artwork_dir=None):
+                 artwork_db_path=None, artwork_dir=None, song_details=None):
         self.catalogue_path = Path(catalogue_path).expanduser()
         self.profile_key = profile_key
         self.artwork_db_path = (
@@ -56,6 +56,8 @@ class CachedLibrary:
         self.artwork_dir = (
             Path(artwork_dir).expanduser() if artwork_dir else None
         )
+        # Optional SongDetailsStore: what the SR11 said while songs played.
+        self._song_details = song_details
         self._lock = threading.RLock()
         self._store: Optional[LibraryStore] = None
         self._query: Optional[LibraryQuery] = None
@@ -704,8 +706,19 @@ class CachedLibrary:
             "ambiguous": bool(genre.ambiguous_name),
         }
 
+    def _learned_details(self, track) -> dict:
+        if self._song_details is None:
+            return {}
+        key = entry_key("track", track.title, track.artist, track.album)
+        if not self._song_details.has(key):
+            return {}
+        same_name = self._build_name_index().get(("track", key), ())
+        return self._song_details.lookup(
+            key, track.device_track_id, only_copy=len(same_name) == 1,
+        )
+
     def _track_summary(self, track) -> dict:
-        return {
+        summary = {
             "id": track.id,
             "generation_id": self._stats.generation_id,
             "device_profile_key": self._stats.device_profile_key,
@@ -729,6 +742,10 @@ class CachedLibrary:
             "is_dsd": track.is_dsd,
             "file_format": track.file_format,
         }
+        for name, value in self._learned_details(track).items():
+            if summary[name] is None:
+                summary[name] = value
+        return summary
 
     def selection_preview(self, device_track_id: int) -> dict:
         with self._lock:
@@ -811,14 +828,16 @@ class CachedLibrary:
                     track.title_normalized or track.title.casefold(),
                     track.id,
                 ))
-            total_duration = sum(
-                int(track.duration_ms or 0) for track in tracks
-            )
+            items = [self._track_summary(track) for track in tracks]
+            lengths = [item["duration_ms"] for item in items]
             self._check_generation(generation)
             return {
                 "album": self._album_summary(album),
-                "tracks": [self._track_summary(track) for track in tracks],
-                "total_duration_ms": total_duration or None,
+                "tracks": items,
+                # Only a complete total; songs never played have no length.
+                "total_duration_ms": (
+                    sum(lengths) if lengths and None not in lengths else None
+                ),
             }
 
     def album_context_tracks(self, album_name: str, *, limit: int = 10000):

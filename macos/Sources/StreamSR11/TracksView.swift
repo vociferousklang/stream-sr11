@@ -51,12 +51,12 @@ struct TracksView: View {
                             .foregroundStyle(.secondary)
                     }
                     .width(120)
-                    TableColumn("Format") { track in
-                        Text(StreamSR11Format.fileFormat(track))
+                    TableColumn("Uncompressed") { track in
+                        Text(StreamSR11Format.bitrate(track.bitRateKbps) ?? "—")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    .width(64)
+                    .width(90)
                 }
                 .tableStyle(.inset(alternatesRowBackgrounds: true))
                 .contextMenu(

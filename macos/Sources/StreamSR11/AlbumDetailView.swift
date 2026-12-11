@@ -9,6 +9,7 @@ struct AlbumDetailView: View {
     @State private var errorMessage: String?
     @State private var isLoading = true
     @State private var showArtworkSheet = false
+    @State private var openTracks: Set<Int> = []
 
     var body: some View {
         ScrollView {
@@ -16,6 +17,9 @@ struct AlbumDetailView: View {
                 header
                 Divider()
                 if let detail {
+                    TechnicalSummaryCard(
+                        summary: AlbumTechnicalSummary(tracks: detail.tracks),
+                    )
                     trackList(detail.tracks)
                 } else if isLoading {
                     LoadingView(message: "Loading album…")
@@ -32,6 +36,13 @@ struct AlbumDetailView: View {
         .navigationTitle(album.name)
         .task(id: "\(album.id)-\(model.backendSession.uuidString)-\(model.catalogueSession.uuidString)") {
             await load()
+        }
+        .onChange(of: model.nowPlayingTrack) { _, track in
+            // A song from this album was just described by the SR11.
+            guard let track, track.hasTechnicalDetails,
+                  let known = detail?.tracks.first(where: { $0.id == track.id }),
+                  known != track else { return }
+            Task { await refreshQuietly() }
         }
         .sheet(isPresented: $showArtworkSheet) {
             ArtworkEnrichmentSheet(album: album)
@@ -105,6 +116,9 @@ struct AlbumDetailView: View {
             VStack(spacing: 0) {
                 ForEach(Array(tracks.enumerated()), id: \.element.id) { index, track in
                     trackRow(track, index: index)
+                    if openTracks.contains(track.id) {
+                        trackDetails(track)
+                    }
                     if index < tracks.count - 1 {
                         Divider().padding(.leading, 46)
                     }
@@ -140,7 +154,7 @@ struct AlbumDetailView: View {
             if let quality = StreamSR11Format.quality(track) {
                 FormatBadge(text: quality)
             }
-            FormatBadge(text: StreamSR11Format.fileFormat(track))
+            detailsButton(track)
             FavouriteButton(kind: .track, id: track.id)
             Text(StreamSR11Format.duration(track.durationMs))
                 .font(.system(size: 12))
@@ -176,12 +190,54 @@ struct AlbumDetailView: View {
         }
     }
 
+    private func detailsButton(_ track: TrackSummary) -> some View {
+        let isOpen = openTracks.contains(track.id)
+        return Button {
+            if isOpen {
+                openTracks.remove(track.id)
+            } else {
+                openTracks.insert(track.id)
+            }
+        } label: {
+            Image(systemName: isOpen ? "info.circle.fill" : "info.circle")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+        .help(isOpen ? "Hide technical details" : "Show technical details")
+        .accessibilityLabel("Technical details for \(track.title)")
+    }
+
+    @ViewBuilder
+    private func trackDetails(_ track: TrackSummary) -> some View {
+        let facts = track.technicalFacts
+        Group {
+            if facts.isEmpty {
+                Text("Not known yet. Play this song once and its details are saved.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            } else {
+                FactGrid(facts: facts)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, 54)
+        .padding(.trailing, 14)
+        .padding(.bottom, 12)
+    }
+
     private func trackNumber(_ track: TrackSummary, fallback: Int) -> String {
         guard let number = track.trackNumber else { return "\(fallback)" }
         if let disc = track.discNumber, disc > 1 {
             return "\(disc)-\(number)"
         }
         return "\(number)"
+    }
+
+    private func refreshQuietly() async {
+        if let fresh = try? await model.fetchAlbum(id: album.id) {
+            detail = fresh
+        }
     }
 
     private func load() async {

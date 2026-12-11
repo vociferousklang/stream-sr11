@@ -15,6 +15,8 @@ change the SR11's firmware.
 - Browses and searches songs, albums, artists and genres
 - Plays, pauses, skips and moves within a song, with a queue
 - Keeps favourites and a list of what you played
+- Remembers each song's length, sample rate, bit depth and DSD or PCM type once
+  you have played it, and sums them up on the album page
 - Looks up missing album covers when you ask it to
 - Has a mini player, a menu bar control and a choice of colours
 

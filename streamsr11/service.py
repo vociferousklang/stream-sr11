@@ -217,6 +217,8 @@ class NowPlaying:
     estimated_progress_ms: Optional[int]
     stale_frame_count: int
     duration_ms: Optional[int] = None
+    # Technical details the SR11 reports for this song (song_details.FIELDS).
+    details: Optional[dict] = None
 
 
 @dataclass(frozen=True)
@@ -483,6 +485,7 @@ def _now_playing(snapshot: PlaybackSnapshot) -> NowPlaying:
         estimated_progress_ms=snapshot.estimated_progress_ms,
         stale_frame_count=snapshot.stale_frame_count,
         duration_ms=snapshot.duration_ms,
+        details=snapshot.details,
     )
 
 

@@ -75,6 +75,10 @@ class DeviceFolder:
         return self.root / "favourites-and-history.sqlite"
 
     @property
+    def song_details_db(self) -> Path:
+        return self.root / "song-details.sqlite"
+
+    @property
     def journal(self) -> Path:
         return self.root / "journal.json"
 

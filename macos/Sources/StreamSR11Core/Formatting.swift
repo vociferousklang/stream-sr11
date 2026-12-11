@@ -42,7 +42,7 @@ public enum StreamSR11Format {
 
     public static func quality(_ track: TrackSummary) -> String? {
         if track.isDsd == true {
-            return "DSD"
+            return dsdName(track.sampleRateHz)
         }
         let depth = bitDepth(track.bitDepth)
         let rate = sampleRate(track.sampleRateHz)
@@ -55,6 +55,28 @@ public enum StreamSR11Format {
             return rate
         default:
             return nil
+        }
+    }
+
+    /// "DSD64" when the reported rate is a standard DSD rate, else "DSD".
+    static func dsdName(_ hertz: Int?) -> String {
+        guard let hertz, hertz >= 2_822_400, hertz % 44_100 == 0 else {
+            return "DSD"
+        }
+        let multiple = hertz / 44_100
+        return [64, 128, 256, 512].contains(multiple) ? "DSD\(multiple)" : "DSD"
+    }
+
+    public static func audioType(_ track: TrackSummary) -> String? {
+        track.isDsd.map { $0 ? "DSD" : "PCM" }
+    }
+
+    public static func channels(_ count: Int?) -> String? {
+        guard let count, count > 0 else { return nil }
+        switch count {
+        case 1: return "Mono"
+        case 2: return "Stereo"
+        default: return "\(count) channels"
         }
     }
 

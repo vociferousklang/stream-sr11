@@ -6,6 +6,8 @@ music on a FiiO SR11.
 - Finds your SR11 on the network and reads its music library
 - Plays, pauses, skips and moves within a song, with a queue
 - Searches songs, albums, artists and genres, and keeps favourites and history
+- Learns each song's technical details while it plays and shows a summary for
+  each album
 - Looks up missing covers when you ask, using MusicBrainz and the Cover Art Archive
 
 **You need** a Mac with Apple silicon and macOS 14 or later, and an SR11 on the

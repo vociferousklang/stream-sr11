@@ -83,3 +83,53 @@ struct FormatBadge: View {
             .overlay(Capsule().stroke(.quaternary, lineWidth: 1))
     }
 }
+
+/// Labelled facts in as many columns as fit.
+struct FactGrid: View {
+    let facts: [TechnicalFact]
+
+    var body: some View {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: 110), spacing: 14, alignment: .topLeading)],
+            alignment: .leading, spacing: 10,
+        ) {
+            ForEach(facts, id: \.label) { fact in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(fact.label)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                    Text(fact.value)
+                        .font(.system(size: 12))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+}
+
+struct TechnicalSummaryCard: View {
+    let summary: AlbumTechnicalSummary
+
+    var body: some View {
+        DetailCard {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Technical summary")
+                    .font(.system(size: 13, weight: .semibold))
+                Spacer()
+                if summary.knownCount > 0, !summary.isComplete {
+                    Text("From \(summary.knownCount) of \(summary.trackCount) songs played so far")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if summary.facts.isEmpty {
+                Text("Nothing known yet. Each song's details are saved the first time you play it.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else {
+                FactGrid(facts: summary.facts)
+            }
+        }
+    }
+}

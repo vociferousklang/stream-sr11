@@ -35,6 +35,11 @@ from streamsr11.library_scan import LibraryScanner  # noqa: E402
 from streamsr11.live_controller import LivePlaybackController  # noqa: E402
 from streamsr11.queue import PlaybackQueue, QueueStore  # noqa: E402
 from streamsr11.service import DeviceConfig, ServiceConfig  # noqa: E402
+from streamsr11.song_details import (  # noqa: E402
+    SongDetailsError,
+    SongDetailsRecorder,
+    SongDetailsStore,
+)
 from streamsr11.user_library import (  # noqa: E402
     PlayRecorder,
     UserLibrary,
@@ -95,11 +100,18 @@ def main(argv=None):
     artwork_db = folder.artwork_db
     artwork_dir = folder.artwork_dir
     scope = args.device_id
+    song_details = None
+    try:
+        song_details = SongDetailsStore(folder.song_details_db).open()
+    except SongDetailsError as exc:
+        # Everything else keeps working without the saved details.
+        print(json.dumps({"warning": str(exc)}), file=sys.stderr, flush=True)
     library = CachedLibrary(
         folder.catalogue,
         profile_key=args.device_id,
         artwork_db_path=artwork_db,
         artwork_dir=artwork_dir,
+        song_details=song_details,
     )
     offline_only = bool(
         args.offline_only
@@ -171,6 +183,12 @@ def main(argv=None):
         store=QueueStore(folder.queue_db).open(),
     )
     queue.start()
+    details_recorder = None
+    if song_details is not None:
+        details_recorder = SongDetailsRecorder(
+            controller=controller, library=library, store=song_details,
+        )
+        details_recorder.start()
     user_library = None
     try:
         user_store = UserLibraryStore(folder.user_db).open()
@@ -240,6 +258,8 @@ def main(argv=None):
         while not stop.wait(0.5):
             pass
     finally:
+        if details_recorder is not None:
+            details_recorder.close()
         if user_library is not None:
             user_library.close()
         scan_stopped = scanner.close()

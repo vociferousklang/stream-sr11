@@ -179,6 +179,7 @@ final class AppModel: ObservableObject {
             }
         }
     }
+    private var detailLooks = 0
     /// Observed only by the progress display.
     let playbackProgress = PlaybackProgress()
     /// Average colour of the current cover, for the Album Art scheme.
@@ -1575,7 +1576,8 @@ final class AppModel: ObservableObject {
     }
 
     var nowPlayingDurationMs: Int? {
-        nowPlayingTrack?.durationMs ?? nowPlaying?.durationMs
+        // What the SR11 says now wins over what was saved earlier.
+        nowPlaying?.durationMs ?? nowPlayingTrack?.durationMs
     }
 
     /// Reading this in a view body does not subscribe to progress ticks;
@@ -2016,7 +2018,12 @@ final class AppModel: ObservableObject {
         if let existing = nowPlayingTrack,
            existing.deviceTrackId == trackID,
            existing.generationId == stats?.generationId {
-            return
+            // The song's details are saved a moment after it starts, so look
+            // again a few times before accepting that there are none.
+            if existing.hasTechnicalDetails || detailLooks >= 8 { return }
+            detailLooks += 1
+        } else {
+            detailLooks = 0
         }
         do {
             let track = try await api.trackByDeviceID(trackID)
@@ -2026,7 +2033,12 @@ final class AppModel: ObservableObject {
                 nowPlayingTrack = nil
                 return
             }
-            nowPlayingTrack = track
+            if nowPlayingTrack != track { nowPlayingTrack = track }
+            if track.hasTechnicalDetails,
+               let index = tracks.firstIndex(where: { $0.id == track.id }),
+               tracks[index] != track {
+                tracks[index] = track
+            }
         } catch {
             guard session == backendSession else { return }
             nowPlayingTrack = nil

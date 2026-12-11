@@ -17,6 +17,8 @@ from enum import Enum
 import time
 from typing import Any, Callable, Mapping, Optional
 
+from .song_details import details_from_status
+
 
 class Provenance(str, Enum):
     OBSERVED = "observed"
@@ -61,6 +63,7 @@ class PlaybackSnapshot:
     estimated_progress_ms: Optional[int]
     stale_frame_count: int
     duration_ms: Optional[int] = None
+    details: Optional[dict] = None
 
 
 def _freshness(value: Any, observed_at: Optional[float], generation: Optional[int],
@@ -100,6 +103,7 @@ class PlaybackObservationStore:
         self._state: Optional[int] = None
         self._progress: Optional[int] = None
         self._duration_ms: Optional[int] = None
+        self._details: dict = {}
         self._track_observed_at: Optional[float] = None
         self._state_observed_at: Optional[float] = None
         self._progress_observed_at: Optional[float] = None
@@ -219,6 +223,7 @@ class PlaybackObservationStore:
                     duration if type(duration) is int and duration >= 0
                     else None
                 )
+                self._details = details_from_status(song)
                 self._track_observed_at = t
                 self._track_generation = gen
                 self._track_provenance = Provenance.OBSERVED
@@ -235,6 +240,7 @@ class PlaybackObservationStore:
                     self._state_provenance = Provenance.UNKNOWN
             elif new_id is not None:
                 self._track_id = new_id
+                self._details = {**self._details, **details_from_status(song)}
                 if new_pos is not None:
                     self._pos_id = new_pos
                 if 'song_name' in song:
@@ -368,6 +374,7 @@ class PlaybackObservationStore:
             estimated_progress_ms=self.estimate_progress(now=t),
             stale_frame_count=self._stale_frame_count,
             duration_ms=self._duration_ms,
+            details=dict(self._details) or None,
         )
 
 
