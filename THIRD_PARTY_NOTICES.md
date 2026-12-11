@@ -13,12 +13,32 @@ left out. The full licence texts are in the app, under
 
 The exact files and their fingerprints are in `macos/fetch_python.sh`.
 
-Mutagen and Pillow's Python parts are included as readable source code. The
-complete source of every part is at the links above.
+Mutagen and Pillow's Python parts are included as readable source code.
+
+## Source code
+
+The source of Stream SR11 itself, including the scripts that build the app, is
+at https://github.com/vociferousklang/stream-sr11. Each release has a tag with
+the same version number (for example `v0.2.3`), and the source code of that tag
+is what the release was built from.
+
+The source of the other parts, for the exact versions in the app:
+
+| Part | Source |
+|---|---|
+| Python 3.14.11 | https://www.python.org/ftp/python/3.14.11/Python-3.14.11.tar.xz |
+| python-build-standalone 20261210 (how Python and its built-in libraries were built) | https://github.com/astral-sh/python-build-standalone/tree/20261210 |
+| Pillow 13.0.0 | https://pypi.org/project/pillow/13.0.0/#files (`pillow-13.0.0.tar.gz`) |
+| Pillow's image libraries (versions listed in Pillow's `.github/dependencies.json`) | https://github.com/python-pillow/Pillow/tree/13.0.0/.github |
+| Mutagen 1.48.1 | https://pypi.org/project/mutagen/1.48.1/#files (`mutagen-1.48.1.tar.gz`) |
+
+If any of these links stops working, ask through the project's GitHub page and
+the project will provide the source.
 
 ## Acknowledgements
 
-- Portions of this software are copyright © The FreeType Project (https://freetype.org). All rights reserved.
+- This software is based in part on the work of the FreeType Team. Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved.
+- Python includes the HACL* cryptographic code, copyright © 2016-2022 INRIA, CMU and Microsoft Corporation and © 2022-2023 HACL* Contributors, under the MIT licence (full text in `python-components.txt`).
 - This software is based in part on the work of the Independent JPEG Group.
 - Album information comes from MusicBrainz (https://musicbrainz.org), and covers from the Cover Art Archive (https://coverartarchive.org).
 
