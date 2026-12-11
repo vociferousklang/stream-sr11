@@ -16,10 +16,9 @@ import threading
 import time
 import zlib
 from urllib.parse import quote
-from xml.etree import ElementTree
 from xml.sax.saxutils import escape, quoteattr
 
-from streamsr11.dlna import GROUP, PORT, SERVER_TYPE
+from streamsr11.dlna import GROUP, PORT, SERVER_TYPE, DlnaError, parse_dlna_xml
 from streamsr11.dlna_player import PLAYER_TYPE
 
 
@@ -73,6 +72,23 @@ def invented_lists(albums=6, songs=10):
     return lists
 
 
+class _SoapHandler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        try:
+            lengths = self.headers.get_all("Content-Length", [])
+            if len(lengths) != 1 or "Transfer-Encoding" in self.headers:
+                raise ValueError
+            length = int(lengths[0])
+            if not 0 < length <= 1_048_576:
+                raise ValueError
+            body = self.rfile.read(length)
+            if len(body) != length:
+                raise ValueError
+            self._post(body)
+        except (DlnaError, ValueError, IndexError, KeyError):
+            self.send_error(400, "Invalid SOAP request")
+
+
 class _Device:
     """Something that answers searches and requests inside this Mac."""
 
@@ -88,7 +104,7 @@ class _Device:
         self._searches = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._searches.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self._searches.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
-        self._searches.bind(("", self.search_port))
+        self._searches.bind((GROUP, self.search_port))
         # Only searches sent inside this Mac are heard.
         self._searches.setsockopt(
             socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
@@ -134,7 +150,7 @@ class FakeDlnaServer(_Device):
     def __enter__(self):
         fake = self
 
-        class Handler(BaseHTTPRequestHandler):
+        class Handler(_SoapHandler):
             def log_message(self, *_args):
                 pass
 
@@ -154,8 +170,7 @@ class FakeDlnaServer(_Device):
                 else:
                     self._send(404, "text/plain", b"")
 
-            def do_POST(self):
-                body = self.rfile.read(int(self.headers["Content-Length"]))
+            def _post(self, body):
                 fake.requests.append(("POST", self.headers["SOAPAction"]))
                 self._send(*fake.browse(body))
 
@@ -186,7 +201,7 @@ class FakeDlnaServer(_Device):
         if self.answer is not None:
             return self.answer
         asked = {element.tag: element.text or ""
-                 for element in ElementTree.fromstring(body).iter()}
+                 for element in parse_dlna_xml(body).iter()}
         rows = self.lists.get(asked["ObjectID"])
         if rows is None:
             return 500, "text/xml", b"<fault/>"
@@ -268,15 +283,14 @@ class FakePlayer(_Device):
     def __enter__(self):
         fake = self
 
-        class Handler(BaseHTTPRequestHandler):
+        class Handler(_SoapHandler):
             def log_message(self, *_args):
                 pass
 
             def do_GET(self):
                 self._send(200, fake.description())
 
-            def do_POST(self):
-                body = self.rfile.read(int(self.headers["Content-Length"]))
+            def _post(self, body):
                 if fake.silent or fake.stuck:
                     self.connection.close()
                     return
@@ -375,7 +389,7 @@ class FakePlayer(_Device):
                 self._halt("STOPPED")
 
     def answer(self, body):
-        root = ElementTree.fromstring(body)
+        root = parse_dlna_xml(body)
         request = root[0][0]
         action = request.tag.rpartition("}")[2]
         asked = {child.tag: child.text or "" for child in request}
@@ -401,6 +415,11 @@ class FakePlayer(_Device):
             return {"TrackURI": self._uri,
                     "TrackDuration": clock(self._old_seconds if old else self._seconds),
                     "RelTime": clock(self._old if old else self._now())}
+        # Validate embedded XML before mutating playback state.
+        if action == "SetAVTransportURI":
+            duration = seconds(asked["CurrentURIMetaData"])
+        elif action == "SetNextAVTransportURI" and self.takes_next and asked["NextURI"]:
+            duration = seconds(asked["NextURIMetaData"])
         self.actions.append(action)
         if action == "SetAVTransportURI":
             self._uri, self._next = asked["CurrentURI"], ""
@@ -411,7 +430,7 @@ class FakePlayer(_Device):
             self._old_until = time.monotonic() + (
                 self.OPENING if self._state == "PLAYING" else 0.0)
             self._heard = self._uri
-            self._seconds = seconds(asked["CurrentURIMetaData"])
+            self._seconds = duration
             # As seen on the SR11, a playing one goes on with the new song.
             self._run() if self._state == "PLAYING" else self._halt("STOPPED")
         elif action == "SetNextAVTransportURI":
@@ -419,7 +438,7 @@ class FakePlayer(_Device):
                 return None
             self._next = asked["NextURI"]
             if self._next:
-                self._next_seconds = seconds(asked["NextURIMetaData"])
+                self._next_seconds = duration
                 if self._state == "PLAYING" and time.monotonic() < self._open_at:
                     self._uri, self._next = self._next, ""
         elif action == "Play":
@@ -453,7 +472,7 @@ def clock(value):
 
 def seconds(metadata):
     """The song's length, from the details sent along with its address."""
-    for element in ElementTree.fromstring(metadata).iter():
+    for element in parse_dlna_xml(metadata).iter():
         if length := element.get("duration"):
             hours, minutes, rest = length.split(":")
             return int(hours) * 3600 + int(minutes) * 60 + float(rest)

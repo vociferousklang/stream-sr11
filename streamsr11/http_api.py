@@ -21,7 +21,7 @@ import sys
 import threading
 import time
 from typing import Any, Mapping, Optional, Tuple
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse, urlsplit
 import uuid
 
 from .cached_library import (
@@ -88,6 +88,21 @@ class APIError(Exception):
         self.message = message
 
 
+def _valid_origin(origin):
+    """Accept a single ASCII HTTP(S) origin, without credentials or URL suffixes."""
+    if not isinstance(origin, str) or not origin.startswith(("http://", "https://")):
+        return False
+    if any(not "!" <= ch <= "~" or ch in "\\*?#@," for ch in origin):
+        return False
+    try:
+        parts = urlsplit(origin)
+        # Accessing port validates its format and range.
+        return bool(parts.hostname and not parts.path and not parts.netloc.endswith(":")
+                    and parts.port != 0)
+    except ValueError:
+        return False
+
+
 @dataclass(frozen=True)
 class HTTPAPIConfig:
     host: str = "127.0.0.1"
@@ -117,7 +132,7 @@ class HTTPAPIConfig:
         if type(self.allowed_origins) is not tuple:
             raise ValueError("allowed_origins must be a tuple")
         for origin in self.allowed_origins:
-            if not isinstance(origin, str) or origin == "*" or not origin.startswith(("http://", "https://")):
+            if not _valid_origin(origin):
                 raise ValueError("allowed_origins must contain exact http(s) origins")
         if not 1024 <= self.max_request_bytes <= 10_485_760:
             raise ValueError("max_request_bytes must be between 1 KiB and 10 MiB")
@@ -327,8 +342,7 @@ class _Handler(BaseHTTPRequestHandler):
         host = self.headers.get("Host")
         if host not in api.allowed_hosts:
             raise APIError(403, "invalid_host", "Host header is not an allowed local host")
-        origin = self.headers.get("Origin")
-        if origin is not None and origin not in api.allowed_origins:
+        if "Origin" in self.headers and self._origin_allowed() is None:
             raise APIError(403, "invalid_origin", "Origin is not allowed")
         if require_auth:
             expected = f"Bearer {api.token}"
@@ -340,9 +354,13 @@ class _Handler(BaseHTTPRequestHandler):
         self._check_host_and_origin(require_auth=require_auth)
 
     def _origin_allowed(self) -> Optional[str]:
-        origin = self.headers.get("Origin")
-        if origin is not None and origin in self.server.api.allowed_origins:
-            return origin
+        origins = self.headers.get_all("Origin", [])
+        if len(origins) != 1:
+            return None
+        # Send only a server-owned value, never the incoming header.
+        for allowed in self.server.api.allowed_origins:
+            if allowed == origins[0] and _valid_origin(allowed):
+                return allowed
         return None
 
     def _send_cors_preflight(self):

@@ -60,7 +60,8 @@ def discover(timeout=15.0, interface='0.0.0.0', *, port=PORT,
     found = set()
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP) as sock:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        sock.bind(('', port))
+        # Listen for group announcements, not unicast traffic to this port.
+        sock.bind((GROUP, port))
         if not _join(sock, interface):
             raise OSError('no network to listen on')
         deadline = time.monotonic() + timeout

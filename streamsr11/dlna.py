@@ -141,18 +141,35 @@ def _percent(match):
     return "".join(f"%{byte:02X}" for byte in match[0].encode("utf-8"))
 
 
-def _xml(data):
-    # Servers have no use for document types, which can be made to expand
-    # without end.
-    if b"<!DOCTYPE" in data:
-        raise DlnaError("the server's answer could not be read")
+class _NoDoctypeBuilder(ElementTree.TreeBuilder):
+    def doctype(self, name, pubid, system):
+        # Reject before parsing the internal subset, regardless of encoding.
+        raise DlnaError("XML document types are not supported")
+
+
+def _parse_document(data):
+    parser = ElementTree.XMLParser(target=_NoDoctypeBuilder())
+    parser.feed(data)
+    return parser.close()
+
+
+def parse_dlna_xml(data, *, repair_controls=False):
+    """Parse SOAP and embedded metadata without allowing document types."""
     try:
         try:
-            return ElementTree.fromstring(data)
+            return _parse_document(data)
         except ElementTree.ParseError:
-            return ElementTree.fromstring(_NOT_XML.sub(b"", data))
+            # Some devices include illegal control bytes. The same DTD
+            # policy applies to the repaired input.
+            if not repair_controls or not _NOT_XML.search(data):
+                raise
+            return _parse_document(_NOT_XML.sub(b"", data))
     except (ElementTree.ParseError, ValueError, LookupError) as exc:
         raise DlnaError("the server's answer could not be read") from exc
+
+
+def _xml(data):
+    return parse_dlna_xml(data, repair_controls=True)
 
 
 def _name(element):
@@ -284,7 +301,8 @@ def search(timeout=12.0, *, port=PORT, extra_seconds=3.0, cancel=None,
     worked = False
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
-        sock.bind(("", 0))
+        # The first UDP send allocates the ephemeral reply port. Keep this
+        # socket for all interfaces so replies arrive throughout the search.
         deadline = time.monotonic() + timeout
         ask_at = 0.0
         while (now := time.monotonic()) < deadline:
@@ -293,6 +311,15 @@ def search(timeout=12.0, *, port=PORT, extra_seconds=3.0, cancel=None,
             if now >= ask_at:
                 worked = _ask_every_network(sock, port, device_type) or worked
                 ask_at = now + 2.0
+            if not worked:
+                # No request has left the socket yet. Avoid receiving on an
+                # unbound socket while waiting for local network permission.
+                delay = min(0.25, deadline - now)
+                if cancel is None:
+                    time.sleep(delay)
+                else:
+                    cancel.wait(delay)
+                continue
             sock.settimeout(min(0.25, deadline - now))
             try:
                 data, (address, _port) = sock.recvfrom(8192)
