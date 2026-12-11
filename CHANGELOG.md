@@ -1,14 +1,11 @@
 # Changelog
 
-## Unreleased
-
-- Fixed the orange Detached notice never appearing in the Listening Room, mini player and menu bar. When the SR11 moves on to a track outside the queue, they now say so and offer Play Queue. The notice stays hidden when you left the queue yourself (picked another track, paused the queue or removed the playing track) or when the queue has finished.
-
 ## 0.2.4 — 2026-12-11
 
+- Fixed the orange Detached notice never appearing in the Listening Room, mini player and menu bar. When the SR11 moves on to a track outside the queue, they now say so and offer Play Queue. The notice stays hidden when you left the queue yourself (picked another track, paused the queue or removed the playing track) or when the queue has finished.
 - Third-party notices now give the exact source of each bundled part (Python, its build, Pillow and its image libraries, Mutagen) and say how to get it if a link stops working.
 - Added the FreeType Team credit in the form FreeType's licence asks for, and a notice for the HACL* code built into Python.
-- No changes to playback, the library, DLNA or the look of the app.
+- No other changes to playback, the library, DLNA or the look of the app.
 
 See the [0.2.4 release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.4) for update instructions.
 

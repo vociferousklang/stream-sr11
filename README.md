@@ -133,7 +133,7 @@ Keep Stream SR11 open and the Mac awake while listening: the application maintai
 
 ## Release history
 
-**New in 0.2.4:** clearer third-party notices: exact source links for every bundled part and fuller credits. See the [release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.4).
+**New in 0.2.4:** the Detached notice now appears when the SR11 leaves your queue, and clearer third-party notices: exact source links for every bundled part and fuller credits. See the [release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.4).
 
 **New in 0.2.3:** colour schemes now apply to the whole app. See the [release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.3).
 

@@ -1,6 +1,14 @@
 # Stream SR11 0.2.4
 
-This release improves the notices for the other people's software that the app
+This release fixes the orange Detached notice, which never appeared. When the
+queue is playing and the SR11 moves on to a song outside it (for example after
+you change song in the FiiO app, or when a shuffled queue's song ends and the
+SR11 carries on in its own order), the Listening Room, mini player and menu bar
+now say so and offer Play Queue to start the queue again. The notice
+stays hidden when you left the queue yourself (by choosing another song, pausing
+the queue or removing the playing song) and when the queue has finished.
+
+It also improves the notices for the other people's software that the app
 includes. `THIRD_PARTY_NOTICES.md` now links to the exact source of each part
 (Python, its build, Pillow and its image libraries, and Mutagen) and says how to
 get it if a link stops working. It also adds the FreeType Team credit in the
@@ -8,7 +16,7 @@ form FreeType's licence asks for, and a notice for the HACL* code built into
 Python. The notices are also included inside the app.
 
 Nothing else has changed for you. Playback, your library, DLNA and the colour
-schemes work as they did in 0.2.3.
+schemes otherwise work as they did in 0.2.3.
 
 **Updating:** quit Stream SR11, open `Stream-SR11-0.2.4.dmg` and drag the app
 onto Applications, replacing the old one. Your library, favourites and history
