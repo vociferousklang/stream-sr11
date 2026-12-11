@@ -27,6 +27,7 @@ cp "$ROOT"/streamsr11/*.py "$APP/Contents/Resources/backend/streamsr11/"
 cp "$ROOT/tools/macos_backend.py" "$APP/Contents/Resources/backend/tools/"
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
 cp "$DIR/icon/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+cp "$DIR/icon/Assets.car" "$APP/Contents/Resources/Assets.car"
 
 echo "== Included Python =="
 VENDOR="$DIR/vendor/python"
