@@ -16,6 +16,12 @@ The exact files and their fingerprints are in `macos/fetch_python.sh`.
 Mutagen and Pillow's Python parts are included as readable source code. The
 complete source of every part is at the links above.
 
+## Acknowledgements
+
+- Portions of this software are copyright © The FreeType Project (https://freetype.org). All rights reserved.
+- This software is based in part on the work of the Independent JPEG Group.
+- Album information comes from MusicBrainz (https://musicbrainz.org), and covers from the Cover Art Archive (https://coverartarchive.org).
+
 Cover-art searches use MusicBrainz and the Cover Art Archive. Those services and
 the covers they return have their own terms and owners. Covers belong to their
 copyright owners and are not part of this project: each person's app fetches

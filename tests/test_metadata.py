@@ -17,6 +17,7 @@ from streamsr11.metadata import (
     ProviderUnavailable,
     RateLimiter,
     USER_AGENT,
+    VERSION,
     build_user_agent,
     normalise_provider_http_url,
     resolve_provider_redirect,
@@ -368,10 +369,18 @@ class MusicBrainzClientTests(unittest.TestCase):
             client.search_releases("Alpha")
         self.assertEqual(len(transport.requests), 1)
 
-    def test_user_agent_contact_is_configurable_and_not_invented(self):
-        self.assertNotIn("contact", USER_AGENT.casefold())
+    def test_user_agent_contact_defaults_to_project_page_and_is_configurable(self):
+        self.assertEqual(
+            USER_AGENT,
+            f"StreamSR11/{VERSION} (macOS local artwork enrichment; "
+            "https://github.com/vociferousklang/stream-sr11)",
+        )
         agent = build_user_agent("https://example.test/contact")
-        self.assertIn("https://example.test/contact", agent)
+        self.assertEqual(
+            agent,
+            f"StreamSR11/{VERSION} (macOS local artwork enrichment; "
+            "https://example.test/contact)",
+        )
 
     def test_malformed_json_is_rejected(self):
         transport = FakeTransport([

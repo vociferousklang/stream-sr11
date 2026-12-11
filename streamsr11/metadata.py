@@ -23,17 +23,18 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urljoin, urlparse, urlunparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from . import PROJECT_URL
 from .library_import import normalize_text
 
 
 VERSION = "0.2.1"
 def build_user_agent(contact: Optional[str] = None,
                      version: str = VERSION) -> str:
-    """Build a meaningful provider User-Agent without inventing contact data."""
-    base = f"StreamSR11/{version} (macOS local artwork enrichment)"
-    if contact:
-        return f"StreamSR11/{version} (macOS local artwork enrichment; {contact})"
-    return base
+    """Build a provider User-Agent; the contact defaults to the project's page."""
+    return (
+        f"StreamSR11/{version} "
+        f"(macOS local artwork enrichment; {contact or PROJECT_URL})"
+    )
 
 
 USER_AGENT = build_user_agent()
