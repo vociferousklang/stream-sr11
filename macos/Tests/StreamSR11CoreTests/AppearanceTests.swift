@@ -94,12 +94,36 @@ final class AppearanceTests: XCTestCase {
         XCTAssertEqual(average.blue, 0.5, accuracy: 0.03)
     }
 
-    func testAppearanceModeDefaultsToFollowingTheSystem() {
-        XCTAssertEqual(AppearanceMode.default, .automatic)
-        XCTAssertNil(AppearanceMode.automatic.prefersDark)
-        XCTAssertEqual(AppearanceMode.dark.prefersDark, true)
-        XCTAssertEqual(AppearanceMode.light.prefersDark, false)
-        XCTAssertEqual(AppearanceMode.allCases.map(\.displayName), ["Automatic", "Dark", "Light"])
+    func testPanelsAreOpaqueAndReadableInEveryScheme() {
+        for scheme in AppearanceScheme.allCases {
+            for level in [0, SchemePalette.defaultGlassLevel, 1] {
+                for reduce in [false, true] {
+                    let palette = SchemePalette.make(scheme, glassLevel: level, reduceTransparency: reduce)
+                    for ground in [palette.background, palette.panelColour, palette.highlight] {
+                        XCTAssertEqual(ground.alpha, 1, scheme.rawValue)
+                        XCTAssertGreaterThanOrEqual(
+                            palette.text.contrastRatio(with: ground), 7, scheme.rawValue)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The scheme once reached only the Listening Room, because every other
+    /// page used the Mac's own window, card and accent colours.
+    func testNoViewUsesFixedSystemColours() throws {
+        let views = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/StreamSR11")
+        let files = try FileManager.default.contentsOfDirectory(at: views, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "swift" }
+        XCTAssertFalse(files.isEmpty)
+        for file in files {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            for fixed in ["Color(nsColor:", "Color.accentColor", ".background(.bar)", "Color.secondary"] {
+                XCTAssertFalse(source.contains(fixed), "\(file.lastPathComponent) uses \(fixed)")
+            }
+        }
     }
 
     func testStoredSchemeNamesRoundTrip() {

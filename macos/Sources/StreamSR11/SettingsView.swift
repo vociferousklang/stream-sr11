@@ -14,7 +14,7 @@ struct SettingsView: View {
                 Section("Helper") {
                     Text("Stream SR11 runs a small helper on this Mac. Only this app can talk to it.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                 }
 
                 Section {
@@ -29,12 +29,12 @@ struct SettingsView: View {
                         Spacer()
                         Text(backendStatus)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.themeSecondary)
                     }
                     if let statusMessage {
                         Text(statusMessage)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.themeSecondary)
                     }
                 }
             }
@@ -60,7 +60,7 @@ struct SettingsView: View {
                     }
                     Text("If your SR11's address has changed, choose Library > Find My SR11 instead of typing it here. Browsing stays offline until you press Connect.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                 }
 
                 Section {
@@ -75,12 +75,12 @@ struct SettingsView: View {
                         Spacer()
                         Text(backendStatus)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.themeSecondary)
                     }
                     if let statusMessage {
                         Text(statusMessage)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.themeSecondary)
                     }
                 }
             }
@@ -93,7 +93,7 @@ struct SettingsView: View {
                 Section("Security") {
                     Text("Your library, favourites and history stay on this Mac. Browsing them does not contact the SR11.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                 }
 
                 Section {
@@ -108,12 +108,12 @@ struct SettingsView: View {
                         Spacer()
                         Text(backendStatus)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.themeSecondary)
                     }
                     if let statusMessage {
                         Text(statusMessage)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.themeSecondary)
                     }
                 }
                 Section("Diagnostics") {
@@ -131,6 +131,8 @@ struct SettingsView: View {
             .tabItem { Label("Advanced", systemImage: "slider.horizontal.3") }
         }
         .frame(width: 700, height: 580)
+        .background(.themeGround)
+        .themedTitleBar()
         .onAppear {
             configuration = BackendConfiguration.load()
         }
@@ -141,6 +143,7 @@ struct SettingsView: View {
             content()
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
         .padding(.horizontal, 8)
     }
 

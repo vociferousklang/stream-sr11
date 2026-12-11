@@ -19,7 +19,7 @@ struct ConnectionBanner: View {
                         .font(.system(size: 12, weight: .semibold))
                     Text(subtitle)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                         // Not fixedSize: see the message in NowPlayingBar.
                         .lineLimit(3)
                         .help(subtitle)
@@ -159,17 +159,17 @@ struct ConnectionBanner: View {
         }
     }
 
-    private var background: Color {
+    private var background: AnyShapeStyle {
         switch model.connectionState {
         case .error:
-            return Color.orange.opacity(0.10)
+            return AnyShapeStyle(Color.orange.opacity(0.10))
         case .connected:
             if case .unavailable = model.storageState {
-                return Color.orange.opacity(0.10)
+                return AnyShapeStyle(Color.orange.opacity(0.10))
             }
-            return Color(nsColor: .controlBackgroundColor)
+            return AnyShapeStyle(.themePanel)
         default:
-            return Color(nsColor: .controlBackgroundColor)
+            return AnyShapeStyle(.themePanel)
         }
     }
 }

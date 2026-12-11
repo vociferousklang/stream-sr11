@@ -16,13 +16,14 @@ struct NowPlayingBar: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 9)
-        .background(.bar)
+        .background(.themePanel)
         .overlay(alignment: .top) {
             Divider()
         }
         .sheet(isPresented: $showResolveSheet) {
             UncertaintyResolutionSheet()
                 .environmentObject(model)
+                .themedPresentation()
         }
     }
 
@@ -37,17 +38,17 @@ struct NowPlayingBar: View {
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(Color(nsColor: .controlBackgroundColor))
+                        .fill(.themePanel)
                     Image(systemName: "music.note")
                         .font(.system(size: 16, weight: .light))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                 }
             }
         }
         .frame(width: 46, height: 46)
         .overlay(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .stroke(.quaternary, lineWidth: 1)
+                .stroke(.themeEdge, lineWidth: 1)
         )
     }
 
@@ -58,7 +59,7 @@ struct NowPlayingBar: View {
                 .lineLimit(1)
             Text("\(model.nowPlayingArtist) · \(model.nowPlayingAlbum)")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
                 .lineLimit(1)
             HStack(spacing: 6) {
                 Text(model.nowPlayingStateLabel)
@@ -70,7 +71,7 @@ struct NowPlayingBar: View {
                 }
             }
             .font(.caption2)
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(.themeTertiary)
         }
         .frame(maxWidth: 270, alignment: .leading)
     }
@@ -151,7 +152,7 @@ struct NowPlayingBar: View {
             if let message = model.playbackMessage, !message.isEmpty {
                 Text(message)
                     .font(.caption2)
-                    .foregroundStyle(model.playbackUncertain ? Color.orange : Color.secondary)
+                    .foregroundStyle(model.playbackUncertain ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.themeSecondary))
                     .multilineTextAlignment(.trailing)
                     // Not fixedSize: measured at the window's minimum width it
                     // wraps word by word, grows hundreds of points tall and
@@ -171,7 +172,7 @@ struct NowPlayingBar: View {
                     .frame(width: 6, height: 6)
                 Text(model.statusLabel)
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
             }
             // Disconnect lives in the toolbar only, behind a confirmation
             //: a small link here was easy to hit by accident.
@@ -212,6 +213,7 @@ struct NowPlayingBar: View {
 struct PlaybackPositionView: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var progress: PlaybackProgress
+    @Environment(\.schemePalette) private var palette
     @State private var dragMs: Int?
 
     var body: some View {
@@ -226,19 +228,19 @@ struct PlaybackPositionView: View {
                     .monospacedDigit()
             }
             .font(.caption2)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.themeSecondary)
 
             SeekBar(
                 progress: progress, dragMs: $dragMs,
-                track: Color(nsColor: .quaternaryLabelColor),
-                fill: .accentColor,
+                track: Color(palette.progressTrack),
+                fill: Color(palette.progressFill),
             )
             .frame(width: 160)
 
             if progress.progressMs == nil && model.nowPlaying?.state == 1 {
                 Text("Elapsed not reported while paused")
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.themeTertiary)
             }
         }
     }

@@ -33,7 +33,7 @@ struct LibraryOverviewView: View {
             }
             .padding(TATheme.pagePadding + 4)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(.themeGround)
         .navigationTitle("Library")
     }
 
@@ -45,16 +45,16 @@ struct LibraryOverviewView: View {
                 Text("OFFLINE LIBRARY")
                     .font(.system(size: 10, weight: .semibold))
                     .tracking(1.2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(Color(nsColor: .controlBackgroundColor))
+                    .background(.themePanel)
                     .clipShape(Capsule())
-                    .overlay(Capsule().stroke(.quaternary, lineWidth: 1))
+                    .overlay(Capsule().stroke(.themeEdge, lineWidth: 1))
             }
             Text("A local view of the SR11 catalogue. Browsing never contacts the device.")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
         }
     }
 
@@ -114,7 +114,7 @@ struct LibraryOverviewView: View {
                 GridRow {
                     metadataLabel("Status")
                     Text(stats.complete ? "Complete" : (stats.status ?? "Unknown"))
-                        .foregroundStyle(stats.complete ? Color.secondary : Color.orange)
+                        .foregroundStyle(stats.complete ? AnyShapeStyle(.themeSecondary) : AnyShapeStyle(Color.orange))
                 }
             }
             .font(.callout)
@@ -137,12 +137,12 @@ struct LibraryOverviewView: View {
                     .monospacedDigit()
             }
             ProgressView(value: coverage.coveragePercent, total: 100)
-                .tint(Color.secondary)
+                .tint(ThemeStyle.themeSecondary)
             Text(
                 "\(StreamSR11Format.count(coverage.withArtwork)) of \(StreamSR11Format.count(coverage.totalAlbums)) albums have cached artwork. Unmatched or stale associations show a placeholder."
             )
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.themeSecondary)
             if let error = coverage.error {
                 Text(error)
                     .font(.caption)
@@ -162,6 +162,7 @@ struct LibraryOverviewView: View {
                     Text("All missing").tag(0)
                 }
                 .labelsHidden()
+                .rebuiltForLightOrDark()
                 .frame(maxWidth: 150)
                 .disabled(model.isEnrichmentRunning)
                 if model.isEnrichmentRunning {
@@ -185,7 +186,6 @@ struct LibraryOverviewView: View {
                     value: Double(job.progress.processed),
                     total: Double(max(job.progress.total, 1)),
                 )
-                .tint(Color.accentColor)
                 if job.progress.paused == true {
                     Label(
                         "Waiting for \(job.progress.provider ?? "provider") \(job.progress.providerStatus ?? "limit")…",
@@ -203,7 +203,7 @@ struct LibraryOverviewView: View {
             if let message = model.enrichmentMessage {
                 Text(message)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             reviewList
@@ -211,7 +211,7 @@ struct LibraryOverviewView: View {
                  ? "Online enrichment sends only album and artist metadata to MusicBrainz and Cover Art Archive. It is never automatic and never contacts the SR11."
                  : "Online enrichment is unavailable in this verification mode (STREAMSR11_OFFLINE_ONLY).")
                 .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.themeTertiary)
         }
         .alert("Send album metadata to public providers?", isPresented: $showEnrichmentConsent) {
             Button("Cancel", role: .cancel) {}
@@ -258,6 +258,7 @@ struct LibraryOverviewView: View {
             .sheet(item: $reviewAlbum) { album in
                 ArtworkEnrichmentSheet(album: album)
                     .environmentObject(model)
+                    .themedPresentation()
             }
         }
     }
@@ -269,11 +270,11 @@ struct LibraryOverviewView: View {
                 Spacer()
                 Text(backendStatus)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
             }
             Text("The helper reads the published catalogue and artwork cache over a token-protected loopback API. No SR11 connection or playback session is opened.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
             HStack {
                 Button("Refresh") {
                     Task { await model.refresh() }
@@ -300,7 +301,7 @@ struct LibraryOverviewView: View {
 
     private func metadataLabel(_ text: String) -> some View {
         Text(text)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.themeSecondary)
             .frame(width: 90, alignment: .leading)
     }
 }

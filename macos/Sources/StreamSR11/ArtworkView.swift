@@ -55,7 +55,7 @@ struct ArtworkImage: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .stroke(.quaternary, lineWidth: 1)
+                .stroke(.themeEdge, lineWidth: 1)
         )
         .task(id: "\(albumID)-\(model.backendSession.uuidString)-\(model.catalogueSession.uuidString)-\(model.artworkRevision.uuidString)") {
             image = await model.artworkImage(albumID: albumID)

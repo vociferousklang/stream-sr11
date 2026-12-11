@@ -53,7 +53,7 @@ struct DlnaPlayerBar: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 9)
-        .background(.bar)
+        .background(.themePanel)
         .overlay(alignment: .top) { Divider() }
     }
 
@@ -65,7 +65,7 @@ struct DlnaPlayerBar: View {
             if let song {
                 Text([song.artist, song.album].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
                     .lineLimit(1)
             }
             if let problem = player.problem {
@@ -78,7 +78,7 @@ struct DlnaPlayerBar: View {
             } else {
                 Text(line)
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
                     .lineLimit(1)
             }
         }
@@ -128,7 +128,7 @@ struct DlnaPlayerBar: View {
             Text("\(StreamSR11Format.duration(Int(shown))) / \(StreamSR11Format.duration(status.durationMs))")
                 .font(.caption2)
                 .monospacedDigit()
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
             Slider(
                 value: Binding(get: { shown }, set: { dragMs = $0 }),
                 in: 0...length,
@@ -157,7 +157,7 @@ struct DlnaPlayerBar: View {
                     .monospacedDigit()
             }
             .help("Show the DLNA queue")
-            .popover(isPresented: $showsQueue, arrowEdge: .top) { DlnaQueueView() }
+            .popover(isPresented: $showsQueue, arrowEdge: .top) { DlnaQueueView().themedPresentation() }
             Button {
                 showsQueue = false
                 Task { await player.send(.clear) }
@@ -196,21 +196,21 @@ private struct DlnaQueueView: View {
         return HStack(spacing: 10) {
             Image(systemName: "speaker.wave.2.fill")
                 .font(.system(size: 10))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(.themeAccent)
                 .opacity(isCurrent ? 1 : 0)
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.song.title)
                     .font(.system(size: 13, weight: isCurrent ? .semibold : .regular))
                     .lineLimit(1)
                 if let artist = entry.song.artist {
-                    Text(artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(artist).font(.caption).foregroundStyle(.themeSecondary).lineLimit(1)
                 }
             }
             Spacer(minLength: 8)
             Text(StreamSR11Format.duration(entry.song.durationMs))
                 .font(.caption)
                 .monospacedDigit()
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
             Button {
                 Task { await player.send(.remove(entry.entry)) }
             } label: {
@@ -223,7 +223,7 @@ private struct DlnaQueueView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 7)
-        .background(isCurrent ? Color.accentColor.opacity(0.08) : .clear)
+        .background(isCurrent ? AnyShapeStyle(.themeHighlight) : AnyShapeStyle(.clear))
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { Task { await player.send(.jump(entry.entry)) } }
         .help("Double-click to play")

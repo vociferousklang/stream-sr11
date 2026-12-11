@@ -26,7 +26,7 @@ struct RecentlyPlayedView: View {
                 LoadingView(message: "Loading history…")
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(.themeGround)
         .task {
             // Keep the open page up to date while music plays.
             while !Task.isCancelled {
@@ -85,13 +85,13 @@ struct RecentlyPlayedView: View {
                     Text([played.artist, played.album].compactMap { $0 }
                         .joined(separator: " · "))
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                 }
                 .lineLimit(1)
                 Spacer()
                 Text(time)
                     .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 7)

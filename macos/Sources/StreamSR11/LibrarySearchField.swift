@@ -16,7 +16,7 @@ struct LibrarySearchField: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
                 .accessibilityHidden(true)
             TextField("Search library", text: $text)
                 .textFieldStyle(.plain)
@@ -29,7 +29,7 @@ struct LibrarySearchField: View {
                     focused.wrappedValue = true
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search")
@@ -39,14 +39,14 @@ struct LibrarySearchField: View {
         .padding(.horizontal, 9)
         .padding(.vertical, 7)
         .background(
-            Color(nsColor: .textBackgroundColor),
+            .themePanel,
             in: RoundedRectangle(cornerRadius: 8, style: .continuous),
         )
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .strokeBorder(
                     focused.wrappedValue
-                        ? Color.accentColor : Color.secondary.opacity(0.45),
+                        ? AnyShapeStyle(.themeAccent) : AnyShapeStyle(.themeEdge),
                     lineWidth: focused.wrappedValue ? 2 : 1,
                 )
         )

@@ -53,7 +53,7 @@ struct MenuBarContent: View {
             Text("FiiO SR11").bold()
             Spacer()
             Text(model.connectionState.label)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
         }
         .font(.system(size: 12))
         .accessibilityElement(children: .combine)
@@ -96,7 +96,7 @@ struct MenuBarContent: View {
                 if model.nowPlaying?.trackId != nil {
                     Text("\(model.nowPlayingArtist) — \(model.nowPlayingAlbum)")
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                         .lineLimit(1)
                 }
                 ListeningProgressView(progress: model.playbackProgress)
@@ -148,10 +148,10 @@ private struct MenuRowButton: View {
                 .padding(.vertical, 4)
                 .background(
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(hovering ? Color.accentColor.opacity(0.85) : .clear)
+                        .fill(hovering ? AnyShapeStyle(.themeAccent) : AnyShapeStyle(.clear))
                 )
-                .foregroundStyle(hovering ? AnyShapeStyle(Color.white)
-                    : secondary ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+                .foregroundStyle(hovering ? AnyShapeStyle(.themeOnAccent)
+                    : secondary ? AnyShapeStyle(.themeSecondary) : AnyShapeStyle(.primary))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

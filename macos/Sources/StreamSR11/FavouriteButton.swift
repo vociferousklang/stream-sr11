@@ -16,7 +16,7 @@ struct FavouriteButton: View {
         } label: {
             Image(systemName: isFavourite ? "heart.fill" : "heart")
                 .font(.system(size: size))
-                .foregroundStyle(isFavourite ? AnyShapeStyle(Color.pink) : AnyShapeStyle(.secondary))
+                .foregroundStyle(isFavourite ? AnyShapeStyle(Color.pink) : AnyShapeStyle(.themeSecondary))
                 .frame(width: size + 12, height: size + 12)
                 .contentShape(Rectangle())
         }

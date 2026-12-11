@@ -31,7 +31,7 @@ struct SetupView: View {
         VStack(spacing: 18) {
             Image(systemName: "hifispeaker")
                 .font(.system(size: 34, weight: .light))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
             if isRunning {
                 heading("Reading your music")
                 ScanProgressView(firstScan: true)
@@ -74,7 +74,7 @@ struct SetupView: View {
             .buttonStyle(.link)
             Text("Your Mac may ask whether Stream SR11 can find devices on your local network. Choose Allow, or it cannot reach the SR11.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -85,7 +85,7 @@ struct SetupView: View {
             heading("Read the music on your SR11")
             Text("Stream SR11 reads the list of music once, so you can browse it without waiting. It does not play or change anything. A few thousand songs take several minutes.")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             ScanProblemView(task: .scan)
@@ -119,7 +119,7 @@ struct SR11Finder: View {
                     .font(.callout)
                     Text("This can take half a minute. If your Mac asks about your local network, choose Allow.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                 case .found(let addresses) where addresses.count == 1:
                     Label("Found your SR11 at \(addresses[0])",
                           systemImage: "checkmark.circle")
@@ -171,7 +171,7 @@ struct SR11Finder: View {
                     .font(.callout)
                 Text("• Check that it is switched on and on the same network as this Mac.\n• Close FiiO Control and any other app using it. It stays quiet while one is connected.\n• In System Settings > Privacy & Security > Local Network, check that Stream SR11 is on.\n\nYou can also type its address. Your router's list of connected devices shows it.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
             }
             .fixedSize(horizontal: false, vertical: true)
             field
@@ -203,7 +203,7 @@ struct FindSR11View: View {
         VStack(spacing: 18) {
             Image(systemName: "hifispeaker")
                 .font(.system(size: 34, weight: .light))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
             Text("Find my SR11")
                 .font(.system(size: 20, weight: .semibold))
             if status?.isRunning == true {
@@ -245,7 +245,7 @@ struct FindSR11View: View {
         VStack(spacing: 14) {
             Text("Use this if your SR11's address has changed, for example after the router restarted. Stream SR11 compares some songs to be sure it is the same SR11. Your library, favourites and history are kept.")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if model.canScan {
@@ -254,7 +254,7 @@ struct FindSR11View: View {
                 if unchanged, status?.state != .failed {
                     Text("This is the address Stream SR11 already uses. If connecting fails, restart the SR11 and try again.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }

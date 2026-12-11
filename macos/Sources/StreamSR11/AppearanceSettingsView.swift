@@ -1,12 +1,11 @@
 import SwiftUI
 import StreamSR11Core
 
-/// Settings › Appearance: colour scheme, mode and glass.
+/// Settings › Appearance: colour scheme and glass.
 struct AppearanceSettingsView: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage(AppearanceKeys.scheme) private var schemeName = AppearanceScheme.default.rawValue
     @AppStorage(AppearanceKeys.glass) private var glassLevel = SchemePalette.defaultGlassLevel
-    @AppStorage(AppearanceKeys.mode) private var modeName = AppearanceMode.default.rawValue
     @AppStorage(MiniPlayerKeys.showMenuBar) private var showMenuBar = true
     @AppStorage(MiniPlayerKeys.keepOnTop) private var keepOnTop = true
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -30,37 +29,25 @@ struct AppearanceSettingsView: View {
                         }
                     }
                 }
-                Text("Album Art takes its colours from what’s playing. The others use fixed colours.")
+                Text("The scheme colours the whole app. Album Art takes its colours from what’s playing; the others use fixed colours.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
             }
 
             Divider()
 
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 14) {
                 GridRow {
-                    Text("Mode:")
-                        .gridColumnAlignment(.trailing)
-                    Picker("Mode", selection: $modeName) {
-                        ForEach(AppearanceMode.allCases) { mode in
-                            Text(mode.displayName).tag(mode.rawValue)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
-                    .help("Light or dark for the library, sheets and Settings. Automatic follows System Settings.")
-                }
-                GridRow {
                     Text("Glass:")
+                        .gridColumnAlignment(.trailing)
                     HStack(spacing: 10) {
-                        Text("Clear").font(.caption).foregroundStyle(.secondary)
+                        Text("Clear").font(.caption).foregroundStyle(.themeSecondary)
                         Slider(value: $glassLevel, in: 0...1)
                             .frame(width: 200)
                             .disabled(reduceTransparency)
                             .accessibilityLabel("Glass")
                             .accessibilityValue(glassLevel < 0.5 ? "Clear" : "Frosted")
-                        Text("Frosted").font(.caption).foregroundStyle(.secondary)
+                        Text("Frosted").font(.caption).foregroundStyle(.themeSecondary)
                         Button("Default") {
                             glassLevel = SchemePalette.defaultGlassLevel
                         }
@@ -79,7 +66,7 @@ struct AppearanceSettingsView: View {
                         Toggle("Keep on top of other windows", isOn: $keepOnTop)
                         Text("Open it from Window › Mini Player (⇧⌘M) or the menu bar.")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.themeSecondary)
                     }
                 }
             }
@@ -94,10 +81,10 @@ struct AppearanceSettingsView: View {
                 }
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.themeSecondary)
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(.themePanel, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .padding(24)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -139,7 +126,7 @@ private struct SchemeTile: View {
                     .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(0.15),
+                            .strokeBorder(isSelected ? AnyShapeStyle(.themeAccent) : AnyShapeStyle(.themeEdge),
                                           lineWidth: isSelected ? 3 : 1)
                     )
                 Text(palette.scheme.displayName)

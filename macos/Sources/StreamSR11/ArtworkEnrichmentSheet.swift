@@ -32,7 +32,7 @@ struct ArtworkEnrichmentSheet: View {
                     if let message = model.enrichmentMessage {
                         Text(message)
                             .font(.callout)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.themeSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if let result = model.enrichmentResult {
@@ -144,7 +144,7 @@ struct ArtworkEnrichmentSheet: View {
                     .font(.subheadline.weight(.semibold))
                 Text(coverSourceText(lookup))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
                 HStack(spacing: 10) {
                     if lookup.coverFoundOnline {
                         Button(role: .destructive) {
@@ -165,7 +165,7 @@ struct ArtworkEnrichmentSheet: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(nsColor: .controlBackgroundColor))
+            .background(.themePanel)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
     }
@@ -188,11 +188,11 @@ struct ArtworkEnrichmentSheet: View {
                     .font(.title2.weight(.semibold))
                 if let artist = album.artist {
                     Text(artist)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                 }
                 Text("Nothing is applied until you choose a cover here. (Find Missing Artwork applies only strong MusicBrainz matches.)")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
@@ -206,19 +206,19 @@ struct ArtworkEnrichmentSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Search MusicBrainz for this album. Change the title or artist if the tags are wrong; your music files and the SR11 are not changed.")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
                 GridRow {
                     Text("Album")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                     TextField("Album title", text: $searchTitle)
                         .textFieldStyle(.roundedBorder)
                         .onSubmit { startSearch() }
                 }
                 GridRow {
                     Text("Artist")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                     TextField("Artist", text: $searchArtist)
                         .textFieldStyle(.roundedBorder)
                         .onSubmit { startSearch() }
@@ -247,7 +247,7 @@ struct ArtworkEnrichmentSheet: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(.themePanel)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
@@ -260,7 +260,7 @@ struct ArtworkEnrichmentSheet: View {
                 Spacer()
                 Text(StreamSR11Format.percent(match.confidence * 100))
                     .font(.callout.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
             }
             if let best = match.best,
                !model.rejectedCandidateIDs.contains(best.id) {
@@ -272,7 +272,7 @@ struct ArtworkEnrichmentSheet: View {
             if !alternatives.isEmpty {
                 Text("Alternatives")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
                 ForEach(alternatives) { candidate in
                     candidateRow(candidate, isBest: false)
                 }
@@ -280,7 +280,7 @@ struct ArtworkEnrichmentSheet: View {
             if !match.reasons.isEmpty {
                 Text(match.reasons.joined(separator: " · "))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
             }
             if !match.warnings.isEmpty {
                 Text(match.warnings.joined(separator: " · "))
@@ -300,13 +300,13 @@ struct ArtworkEnrichmentSheet: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             isBest
-                ? Color.accentColor.opacity(0.08)
-                : Color(nsColor: .controlBackgroundColor)
+                ? AnyShapeStyle(.themeHighlight)
+                : AnyShapeStyle(.themePanel)
         )
         .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .stroke(.quaternary, lineWidth: 1)
+                .stroke(.themeEdge, lineWidth: 1)
         )
     }
 
@@ -317,14 +317,14 @@ struct ArtworkEnrichmentSheet: View {
                 image.resizable().aspectRatio(contentMode: .fill)
             case .failure:
                 ZStack {
-                    Color(nsColor: .windowBackgroundColor)
+                    Rectangle().fill(.themeGround)
                     Image(systemName: "photo")
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.themeTertiary)
                 }
                 .help("No cover is available for this release")
             default:
                 ZStack {
-                    Color(nsColor: .windowBackgroundColor)
+                    Rectangle().fill(.themeGround)
                     ProgressView().controlSize(.small)
                 }
             }
@@ -343,12 +343,12 @@ struct ArtworkEnrichmentSheet: View {
                 if let artist = candidate.artist, !artist.isEmpty {
                     Text(artist)
                         .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                 }
                 Spacer()
                 Text(StreamSR11Format.percent(candidate.score.total * 100))
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(isBest ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(isBest ? AnyShapeStyle(.themeAccent) : AnyShapeStyle(.themeSecondary))
             }
             HStack(spacing: 10) {
                 if let year = candidate.year {
@@ -370,7 +370,7 @@ struct ArtworkEnrichmentSheet: View {
             if !candidate.score.reasons.isEmpty {
                 Text(candidate.score.reasons.joined(separator: " · "))
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
             }
             if !candidate.score.warnings.isEmpty {
                 Text(candidate.score.warnings.joined(separator: " · "))
@@ -418,7 +418,7 @@ struct ArtworkEnrichmentSheet: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(.themePanel)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
@@ -464,10 +464,10 @@ struct ArtworkEnrichmentSheet: View {
     private func badge(_ text: String) -> some View {
         Text(text)
             .font(.caption2)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.themeSecondary)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(Color(nsColor: .windowBackgroundColor))
+            .background(.themeGround)
             .clipShape(Capsule())
     }
 

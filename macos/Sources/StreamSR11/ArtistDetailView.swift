@@ -48,7 +48,7 @@ struct ArtistDetailView: View {
                     .font(.system(size: 30, weight: .semibold))
                 Text("\(artist.albumCount) albums · \(artist.trackCount) tracks")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
             }
             FavouriteButton(kind: .artist, id: artist.id, size: 20)
             Spacer()
@@ -87,7 +87,7 @@ struct ArtistDetailView: View {
                                 .lineLimit(1)
                             Text(track.album ?? "—")
                                 .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.themeSecondary)
                                 .lineLimit(1)
                         }
                         Spacer()
@@ -97,7 +97,7 @@ struct ArtistDetailView: View {
                         FavouriteButton(kind: .track, id: track.id)
                         Text(StreamSR11Format.duration(track.durationMs))
                             .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.themeSecondary)
                             .monospacedDigit()
                             .frame(width: 52, alignment: .trailing)
                     }
@@ -112,11 +112,11 @@ struct ArtistDetailView: View {
                     }
                 }
             }
-            .background(Color(nsColor: .controlBackgroundColor))
+            .background(.themePanel)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(.quaternary, lineWidth: 1)
+                    .stroke(.themeEdge, lineWidth: 1)
             )
         }
     }

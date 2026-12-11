@@ -51,7 +51,7 @@ struct UncertaintyResolutionSheet: View {
                     if let requestID = pending.requestId {
                         Text("Request: \(requestID)")
                             .font(.caption)
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.themeTertiary)
                             .textSelection(.enabled)
                     }
                 }
@@ -105,12 +105,12 @@ struct UncertaintyResolutionSheet: View {
                         Text("Command: \(intent.description)")
                         if let reason = intent.failureReason {
                             Text("Reason: \(reason)")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.themeSecondary)
                         }
                         if let requestID = intent.requestId {
                             Text("Request: \(requestID)")
                                 .font(.caption)
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(.themeTertiary)
                                 .textSelection(.enabled)
                         }
                     }
@@ -120,7 +120,7 @@ struct UncertaintyResolutionSheet: View {
                 if intent.description.hasPrefix("select") {
                     Text("If the song never started, check that your DAC or amplifier is switched on and not in standby. The SR11 may choose a song but leave it paused until then.")
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -134,7 +134,7 @@ struct UncertaintyResolutionSheet: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("What you saw (required)")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                     TextField("For example: still playing the same track",
                               text: $note, axis: .vertical)
                         .lineLimit(2...4)
@@ -144,11 +144,11 @@ struct UncertaintyResolutionSheet: View {
                 if model.resolvableUncertainty.count > 1 {
                     Text("\(model.resolvableUncertainty.count - 1) more uncertain outcome(s) will need resolving afterwards.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                 }
             } else {
                 Text("There is no uncertain outcome to resolve right now.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
             }
 
             if let error {

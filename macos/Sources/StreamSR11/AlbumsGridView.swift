@@ -16,7 +16,7 @@ struct AlbumCard: View {
                     .lineLimit(1)
                 Text(album.artist ?? "Unknown artist")
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
                     .lineLimit(1)
             }
         }
@@ -53,10 +53,11 @@ private struct AlbumFilterBar: View {
             Spacer()
             Text(shownCount == 1 ? "1 album" : "\(StreamSR11Format.count(shownCount)) albums")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
                 .lineLimit(1)
         }
         .pickerStyle(.menu)
+        .rebuiltForLightOrDark()
     }
 }
 
@@ -116,11 +117,12 @@ struct AlbumsGridView: View {
                 .padding(TATheme.pagePadding)
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(.themeGround)
         .navigationTitle("Albums")
         .sheet(item: $artworkAlbum) { album in
             ArtworkEnrichmentSheet(album: album)
                 .environmentObject(model)
+                .themedPresentation()
         }
     }
 }

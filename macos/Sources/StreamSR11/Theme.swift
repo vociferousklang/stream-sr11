@@ -20,7 +20,7 @@ struct SectionHeader: View {
             if let subtitle {
                 Text(subtitle)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
             }
         }
     }
@@ -35,18 +35,18 @@ struct StatCard: View {
         VStack(alignment: .leading, spacing: 10) {
             Label(title, systemImage: systemImage)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
             Text(value)
                 .font(.system(size: 27, weight: .semibold, design: .rounded))
                 .monospacedDigit()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(.themePanel)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(.quaternary, lineWidth: 1)
+                .stroke(.themeEdge, lineWidth: 1)
         )
     }
 }
@@ -60,11 +60,11 @@ struct DetailCard<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(.themePanel)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(.quaternary, lineWidth: 1)
+                .stroke(.themeEdge, lineWidth: 1)
         )
     }
 }
@@ -75,12 +75,12 @@ struct FormatBadge: View {
     var body: some View {
         Text(text)
             .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.themeSecondary)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
-            .background(Color(nsColor: .controlBackgroundColor))
+            .background(.themePanel)
             .clipShape(Capsule())
-            .overlay(Capsule().stroke(.quaternary, lineWidth: 1))
+            .overlay(Capsule().stroke(.themeEdge, lineWidth: 1))
     }
 }
 
@@ -97,7 +97,7 @@ struct FactGrid: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(fact.label)
                         .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                     Text(fact.value)
                         .font(.system(size: 12))
                         .fixedSize(horizontal: false, vertical: true)
@@ -120,13 +120,13 @@ struct TechnicalSummaryCard: View {
                 if summary.knownCount > 0, !summary.isComplete {
                     Text("From \(summary.knownCount) of \(summary.trackCount) songs played so far")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                 }
             }
             if summary.facts.isEmpty {
                 Text("Nothing known yet. Each song's details are saved the first time you play it.")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
             } else {
                 FactGrid(facts: summary.facts)
             }

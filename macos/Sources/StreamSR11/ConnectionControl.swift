@@ -21,7 +21,7 @@ struct ConnectionControl: View {
                 ProgressView().controlSize(.small)
                 Text(model.connectionState.label)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
             }
         case .error(let message):
             Menu {

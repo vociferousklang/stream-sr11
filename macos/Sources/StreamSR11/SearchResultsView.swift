@@ -36,7 +36,7 @@ struct SearchResultsView: View {
                 )
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(.themeGround)
     }
 
     private func section(_ group: SearchGroup, _ results: SearchResponse)
@@ -103,7 +103,7 @@ struct SearchGroupView: View {
             }
             .padding(TATheme.pagePadding)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(.themeGround)
         .navigationTitle(route.group.title)
         .task(id: model.catalogueSession) {
             pages = []
@@ -199,7 +199,7 @@ private struct SearchGroupContent: View {
                 Spacer()
                 Text(albums == 1 ? "1 album" : "\(albums) albums")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
@@ -220,11 +220,11 @@ private struct SearchGroupContent: View {
                 }
             }
         }
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(.themePanel)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(.quaternary, lineWidth: 1)
+                .stroke(.themeEdge, lineWidth: 1)
         )
     }
 }
@@ -250,14 +250,14 @@ struct SearchTrackRow: View {
                     TrackLink(text: track.album ?? "—", hint: "Go to album", action: openAlbum)
                 }
                 .font(.system(size: 11))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
             }
             Spacer()
             FavouriteButton(kind: .track, id: track.id)
             Text(detail ?? StreamSR11Format.duration(track.durationMs))
                 .font(.system(size: 12))
                 .lineLimit(1)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
                 .monospacedDigit()
         }
         .padding(.horizontal, 12)
@@ -309,7 +309,7 @@ private struct TrackLink: View {
             Button(action: action) {
                 Text(text)
                     .underline(hovering)
-                    .foregroundStyle(hovering ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(hovering ? AnyShapeStyle(.themeAccent) : AnyShapeStyle(.themeSecondary))
                     .lineLimit(1)
             }
             .buttonStyle(.plain)

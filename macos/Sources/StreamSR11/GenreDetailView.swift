@@ -46,7 +46,7 @@ struct GenreDetailView: View {
                 .font(.system(size: 30, weight: .semibold))
             Text("\(genre.albumCount) albums · \(genre.trackCount) tracks")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
         }
     }
 
@@ -82,7 +82,7 @@ struct GenreDetailView: View {
                                 .lineLimit(1)
                             Text(track.artist)
                                 .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.themeSecondary)
                                 .lineLimit(1)
                         }
                         Spacer()
@@ -91,7 +91,7 @@ struct GenreDetailView: View {
                         }
                         Text(StreamSR11Format.duration(track.durationMs))
                             .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.themeSecondary)
                             .monospacedDigit()
                             .frame(width: 52, alignment: .trailing)
                     }
@@ -106,11 +106,11 @@ struct GenreDetailView: View {
                     }
                 }
             }
-            .background(Color(nsColor: .controlBackgroundColor))
+            .background(.themePanel)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(.quaternary, lineWidth: 1)
+                    .stroke(.themeEdge, lineWidth: 1)
             )
         }
     }

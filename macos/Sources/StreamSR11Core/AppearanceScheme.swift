@@ -150,6 +150,9 @@ public struct SchemePalette: Equatable, Sendable {
     /// The glass colour laid over the window ground.
     public var panelColour: RGBA { glass.composited(over: background) }
 
+    /// A panel with a little accent in it, for the row that is playing.
+    public var highlight: RGBA { panelColour.mixed(with: accent, amount: 0.12) }
+
     /// The lowest contrast of the secondary text and the status colours on
     /// the glass panel.
     public var minimumPanelContrast: Double {
@@ -329,34 +332,5 @@ public enum ArtworkColour {
             Double(pixel[1]) / 255,
             Double(pixel[2]) / 255
         )
-    }
-}
-
-/// Light or dark for the standard system parts of the app (library lists,
-/// sheets, Settings). Automatic follows System Settings.
-public enum AppearanceMode: String, CaseIterable, Identifiable, Sendable {
-    case automatic
-    case dark
-    case light
-
-    public static let `default`: AppearanceMode = .automatic
-
-    public var id: String { rawValue }
-
-    public var displayName: String {
-        switch self {
-        case .automatic: return "Automatic"
-        case .dark: return "Dark"
-        case .light: return "Light"
-        }
-    }
-
-    /// nil means follow the system.
-    public var prefersDark: Bool? {
-        switch self {
-        case .automatic: return nil
-        case .dark: return true
-        case .light: return false
-        }
     }
 }

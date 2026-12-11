@@ -13,7 +13,11 @@ struct ContentView: View {
                 .navigationSplitViewColumnWidth(min: 210, ideal: 238, max: 300)
         } detail: {
             detail
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.themeGround)
         }
+        .background(.themeGround)
+        .themedTitleBar()
         .frame(minWidth: 980, minHeight: 640)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -44,6 +48,7 @@ struct ContentView: View {
         .sheet(isPresented: $showResolveSheet) {
             UncertaintyResolutionSheet()
                 .environmentObject(model)
+                .themedPresentation()
         }
         .sheet(item: $model.deviceSheet) { sheet in
             Group {
@@ -53,6 +58,7 @@ struct ContentView: View {
                 }
             }
             .environmentObject(model)
+            .themedPresentation()
             .frame(width: 540, height: 480)
         }
         .alert(
@@ -128,6 +134,7 @@ private extension View {
             if !dlna { ConnectionBanner() }
             self
         }
+        .background(.themeGround)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if playbackBar {
                 PlaybackBar(onDlnaPage: dlna)

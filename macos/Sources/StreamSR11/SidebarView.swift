@@ -27,6 +27,8 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
+        .background(.themeGround)
         .safeAreaInset(edge: .top, spacing: 0) {
             LibrarySearchField(text: $model.searchText, focused: searchFocused)
                 .padding(.horizontal, 10)
@@ -43,19 +45,19 @@ struct SidebarView: View {
             if let stats = model.stats {
                 Text("\(StreamSR11Format.count(stats.trackCount)) tracks")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
                 Text("\(StreamSR11Format.count(stats.albumCount)) albums · \(StreamSR11Format.count(stats.artistCount)) artists")
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.themeTertiary)
                 if let generation = stats.generation {
                     Text("Generation \(generation) · \(stats.storageLabel ?? "storage")")
                         .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.themeTertiary)
                 }
             } else {
                 Text("Offline library")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

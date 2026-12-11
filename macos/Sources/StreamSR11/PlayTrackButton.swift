@@ -24,7 +24,7 @@ struct PlayTrackButton: View {
             Image(systemName: "play.circle.fill")
                 .font(.system(size: 22, weight: .regular))
                 .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(.themeAccentSymbol)
                 .frame(width: 30, height: 30)
                 .contentShape(Circle())
         }

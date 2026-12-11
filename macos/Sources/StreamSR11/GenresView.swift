@@ -9,7 +9,7 @@ struct GenreCard: View {
             HStack {
                 Image(systemName: "guitars")
                     .font(.system(size: 18, weight: .light))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
                 Spacer()
                 if genre.ambiguous {
                     Image(systemName: "questionmark.circle")
@@ -23,16 +23,16 @@ struct GenreCard: View {
                 .lineLimit(1)
             Text("\(genre.albumCount) albums · \(genre.trackCount) tracks")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
         .padding(14)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(.themePanel)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(.quaternary, lineWidth: 1)
+                .stroke(.themeEdge, lineWidth: 1)
         )
     }
 }
@@ -68,7 +68,7 @@ struct GenresView: View {
                 .padding(TATheme.pagePadding)
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(.themeGround)
         .navigationTitle("Genres")
     }
 }

@@ -47,6 +47,7 @@ struct AlbumDetailView: View {
         .sheet(isPresented: $showArtworkSheet) {
             ArtworkEnrichmentSheet(album: album)
                 .environmentObject(model)
+                .themedPresentation()
         }
     }
 
@@ -61,7 +62,7 @@ struct AlbumDetailView: View {
                 if let artist = album.artist {
                     Text(artist)
                         .font(.title3)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                 }
                 HStack(spacing: 14) {
                     Label(
@@ -80,7 +81,7 @@ struct AlbumDetailView: View {
                     }
                 }
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
                 HStack(spacing: 8) {
                     FavouriteButton(kind: .album, id: album.id, size: 18)
                     Button {
@@ -124,11 +125,11 @@ struct AlbumDetailView: View {
                     }
                 }
             }
-            .background(Color(nsColor: .controlBackgroundColor))
+            .background(.themePanel)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(.quaternary, lineWidth: 1)
+                    .stroke(.themeEdge, lineWidth: 1)
             )
         }
     }
@@ -137,7 +138,7 @@ struct AlbumDetailView: View {
         HStack(spacing: 12) {
             Text(trackNumber(track, fallback: index + 1))
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
                 .monospacedDigit()
                 .frame(width: 28, alignment: .trailing)
             PlayTrackButton(track: track, album: album)
@@ -147,7 +148,7 @@ struct AlbumDetailView: View {
                     .lineLimit(1)
                 Text(track.artist)
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
                     .lineLimit(1)
             }
             Spacer()
@@ -158,7 +159,7 @@ struct AlbumDetailView: View {
             FavouriteButton(kind: .track, id: track.id)
             Text(StreamSR11Format.duration(track.durationMs))
                 .font(.system(size: 12))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
                 .monospacedDigit()
                 .frame(width: 52, alignment: .trailing)
         }
@@ -201,7 +202,7 @@ struct AlbumDetailView: View {
         } label: {
             Image(systemName: isOpen ? "info.circle.fill" : "info.circle")
                 .font(.system(size: 12))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
         }
         .buttonStyle(.plain)
         .help(isOpen ? "Hide technical details" : "Show technical details")
@@ -215,7 +216,7 @@ struct AlbumDetailView: View {
             if facts.isEmpty {
                 Text("Not known yet. Play this song once and its details are saved.")
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
             } else {
                 FactGrid(facts: facts)
             }

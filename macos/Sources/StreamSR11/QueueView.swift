@@ -25,13 +25,13 @@ struct QueueView: View {
                 if let message = model.queueMessage, !message.isEmpty {
                     Text(message)
                         .font(.caption)
-                        .foregroundStyle(model.queue?.uncertain == true ? Color.orange : Color.secondary)
+                        .foregroundStyle(model.queue?.uncertain == true ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.themeSecondary))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(TATheme.pagePadding + 4)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(.themeGround)
         .navigationTitle("Play Queue")
         .task { await model.refreshQueue() }
     }
@@ -48,10 +48,10 @@ struct QueueView: View {
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color(nsColor: .controlBackgroundColor))
+                        .fill(.themePanel)
                     Image(systemName: "music.note.list")
                         .font(.system(size: 28, weight: .light))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                 }
                 .frame(width: 132, height: 132)
             }
@@ -62,24 +62,24 @@ struct QueueView: View {
                     if let caption = model.queue?.currentEntryCaption {
                         Text(caption)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.themeSecondary)
                     }
                     Text(current.title)
                         .font(.title3.weight(.medium))
                     Text(current.artist)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                     if let album = current.album {
                         Text(album)
                             .font(.callout)
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.themeTertiary)
                     }
                 } else if let requested = model.queue?.requested {
                     Text("Starting \(requested.title)…")
                         .font(.title3.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                 } else {
                     Text("Nothing is playing from the queue")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                 }
                 if let queue = model.queue {
                     HStack(spacing: 8) {
@@ -90,7 +90,7 @@ struct QueueView: View {
                             "\(queue.entries.count) entries · \(queue.mode == "album_native" ? "album order" : "custom queue")"
                         )
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                     }
                 }
             }
@@ -142,7 +142,6 @@ struct QueueView: View {
                 Label(queue.shuffleLabel, systemImage: "shuffle")
             }
             .toggleStyle(.button)
-            .tint(.accentColor)
             .help("Shuffle changes queue order; automatic playback order is not enforced.")
             .accessibilityValue(queue.shuffle ? "On" : "Off")
             .disabled(model.isQueueCommandInFlight)
@@ -159,6 +158,7 @@ struct QueueView: View {
                 Text("Repeat All").tag("all")
             }
             .pickerStyle(.menu)
+            .rebuiltForLightOrDark()
             .frame(maxWidth: 170)
             .disabled(model.isQueueCommandInFlight)
             .help("Automatic repeat is unavailable; repeat affects manual Next/Previous wrapping only.")
@@ -184,7 +184,7 @@ struct QueueView: View {
         .controlSize(.small)
         Text("Automatic repeat is unavailable. Shuffle changes queue order but cannot enforce automatic playback order. Device playback may continue after the queue finishes.")
             .font(.caption2)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.themeSecondary)
             .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -219,11 +219,11 @@ struct QueueView: View {
                     }
                 }
             }
-            .background(Color(nsColor: .controlBackgroundColor))
+            .background(.themePanel)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(.quaternary, lineWidth: 1)
+                    .stroke(.themeEdge, lineWidth: 1)
             )
         }
     }
@@ -235,7 +235,7 @@ struct QueueView: View {
         return HStack(spacing: 12) {
             Text("\(index + 1)")
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
                 .monospacedDigit()
                 .frame(width: 24, alignment: .trailing)
             ArtworkImage(
@@ -252,11 +252,11 @@ struct QueueView: View {
                     if isCurrent {
                         Image(systemName: "speaker.wave.2.fill")
                             .font(.system(size: 10))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(.themeAccent)
                     } else if role == .lastFromQueue {
                         Text("Last from queue")
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.themeSecondary)
                     }
                     if entry.stale {
                         Label("Stale", systemImage: "exclamationmark.triangle.fill")
@@ -266,20 +266,20 @@ struct QueueView: View {
                 }
                 Text(entry.artist)
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
                     .lineLimit(1)
             }
             Spacer()
             if let album = entry.album {
                 Text(album)
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.themeTertiary)
                     .lineLimit(1)
                     .frame(maxWidth: 160, alignment: .trailing)
             }
             Text(StreamSR11Format.duration(entry.durationMs))
                 .font(.system(size: 12))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
                 .monospacedDigit()
                 .frame(width: 52, alignment: .trailing)
             Button {
@@ -306,7 +306,7 @@ struct QueueView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(isCurrent ? Color.accentColor.opacity(0.08) : Color.clear)
+        .background(isCurrent ? AnyShapeStyle(.themeHighlight) : AnyShapeStyle(.clear))
         .contentShape(Rectangle())
         .onTapGesture(count: 2) {
             Task { await model.queuePlayEntry(entry) }

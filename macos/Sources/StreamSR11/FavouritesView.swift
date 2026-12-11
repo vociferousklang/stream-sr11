@@ -25,7 +25,7 @@ struct FavouritesView: View {
                 LoadingView(message: "Loading favourites…")
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(.themeGround)
     }
 
     private func content(_ favourites: FavouritesResponse) -> some View {
@@ -56,7 +56,7 @@ struct FavouritesView: View {
                     Text("Not in the current library, kept for when they return: "
                          + favourites.missing.map(\.name).joined(separator: ", "))
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -144,11 +144,11 @@ struct RowList<Item: Identifiable, Row: View>: View {
                 }
             }
         }
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(.themePanel)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(.quaternary, lineWidth: 1)
+                .stroke(.themeEdge, lineWidth: 1)
         )
     }
 }

@@ -15,7 +15,7 @@ struct LibraryScanView: View {
         VStack(spacing: 18) {
             Image(systemName: "hifispeaker")
                 .font(.system(size: 34, weight: .light))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
             Text(status?.state == .finished ? "Scan finished" : "Scan your library again")
                 .font(.system(size: 20, weight: .semibold))
             if status?.isRunning == true {
@@ -41,7 +41,7 @@ struct LibraryScanView: View {
             if status?.state != .finished {
                 Text("Do this after adding or removing music. Your favourites and history are kept. Playback has to be disconnected while it runs.")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -64,7 +64,7 @@ struct LibraryScanView: View {
             if !model.canScan {
                 Text(model.deviceBusyReason)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
             }
         }
     }
@@ -78,7 +78,7 @@ struct LibraryScanView: View {
                 if let note = status?.repeatedNamesNote {
                     Text(note)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -114,7 +114,7 @@ struct ScanProgressView: View {
                     .monospacedDigit()
             }
             .font(.callout)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.themeSecondary)
             HStack(spacing: 10) {
                 Button("Cancel Scan") {
                     Task { await model.cancelScan() }
@@ -129,7 +129,7 @@ struct ScanProgressView: View {
                  ? "Keep this Mac awake and the SR11 switched on."
                  : "The scan carries on if you keep browsing. Your library stays as it is until it has finished. Choose Library > Scan SR11 Again to come back here.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -155,7 +155,7 @@ struct ScanProblemView: View {
                 if let detail = failed?.detail, model.scanMessage == nil {
                     Text(detail)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                         .textSelection(.enabled)
                         .lineLimit(3)
                 }

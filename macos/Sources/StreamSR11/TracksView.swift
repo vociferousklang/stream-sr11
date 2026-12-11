@@ -22,7 +22,7 @@ struct TracksView: View {
                     TableColumn("#") { track in
                         Text(number(track))
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.themeSecondary)
                             .monospacedDigit()
                     }
                     .width(36)
@@ -38,7 +38,7 @@ struct TracksView: View {
                     TableColumn("Artist", value: \.artist)
                     TableColumn("Album") { track in
                         Text(track.album ?? "—")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.themeSecondary)
                     }
                     TableColumn("Duration") { track in
                         Text(StreamSR11Format.duration(track.durationMs))
@@ -48,17 +48,18 @@ struct TracksView: View {
                     TableColumn("Quality") { track in
                         Text(StreamSR11Format.quality(track) ?? "—")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.themeSecondary)
                     }
                     .width(120)
                     TableColumn("Uncompressed") { track in
                         Text(StreamSR11Format.bitrate(track.bitRateKbps) ?? "—")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.themeSecondary)
                     }
                     .width(90)
                 }
-                .tableStyle(.inset(alternatesRowBackgrounds: true))
+                .tableStyle(.inset(alternatesRowBackgrounds: false))
+                .scrollContentBackground(.hidden)
                 .contextMenu(
                     forSelectionType: TrackSummary.ID.self,
                 ) { selection in
@@ -98,6 +99,7 @@ struct TracksView: View {
                     Text("Catalogue").tag("catalogue")
                 }
                 .pickerStyle(.menu)
+                .rebuiltForLightOrDark()
             }
         }
     }
@@ -108,7 +110,7 @@ struct TracksView: View {
                 "\(StreamSR11Format.count(model.tracks.count)) of \(StreamSR11Format.count(model.tracksTotal)) tracks"
             )
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.themeSecondary)
             Spacer()
             if model.tracks.count < model.tracksTotal {
                 Button(model.isLoadingMore ? "Loading…" : "Load More") {
@@ -119,7 +121,7 @@ struct TracksView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(.bar)
+        .background(.themePanel)
     }
 
     private func selectedTrack(_ selection: Set<TrackSummary.ID>) -> TrackSummary? {

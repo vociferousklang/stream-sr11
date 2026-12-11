@@ -18,7 +18,7 @@ struct DlnaServersView: View {
                 servers(found.servers)
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(.themeGround)
         .task(id: model.backendSession) {
             // The first visit, or the helper has restarted and forgotten them.
             if model.dlnaSearch == .notStarted { search() }
@@ -33,17 +33,17 @@ struct DlnaServersView: View {
         VStack(spacing: 14) {
             Image(systemName: "network")
                 .font(.system(size: 30, weight: .light))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
             Text("No DLNA servers found")
                 .font(.system(size: 17, weight: .semibold))
             Text("Check that your server is switched on, shares music and is on the same network as this Mac. If your Mac asked about devices on your local network, allow it, then search again.")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
                 .multilineTextAlignment(.center)
             if let problem {
                 Text(problem)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
                     .textSelection(.enabled)
             }
             Button("Search Again", action: search)
@@ -103,7 +103,7 @@ struct DlnaListView: View {
             }
             .padding(TATheme.pagePadding)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(.themeGround)
         .navigationTitle(place.title)
         .task { if !listing.isStarted { await loadMore() } }
     }
@@ -119,9 +119,9 @@ struct DlnaListView: View {
                         .font(.system(size: 28, weight: .semibold))
                         .lineLimit(3)
                     if let artist = place.subtitle {
-                        Text(artist).font(.title3).foregroundStyle(.secondary)
+                        Text(artist).font(.title3).foregroundStyle(.themeSecondary)
                     }
-                    Text(place.server.name).font(.callout).foregroundStyle(.tertiary)
+                    Text(place.server.name).font(.callout).foregroundStyle(.themeTertiary)
                     playButtons.padding(.top, 4)
                 }
                 Spacer(minLength: 0)
@@ -205,7 +205,7 @@ struct DlnaListView: View {
             if let subtitle = folder.subtitle {
                 Text(subtitle)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
                     .lineLimit(1)
             }
         }
@@ -229,25 +229,25 @@ struct DlnaListView: View {
                 Text(number(song))
                     .font(.system(size: 11, weight: .medium))
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
                     .frame(width: 30, alignment: .trailing)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(song.title).font(.system(size: 13)).lineLimit(1)
                     if let details = details(song) {
                         Text(details)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.themeSecondary)
                             .lineLimit(1)
                     }
                 }
                 Spacer(minLength: 12)
                 if let quality = song.quality {
-                    Text(quality).font(.caption).foregroundStyle(.secondary)
+                    Text(quality).font(.caption).foregroundStyle(.themeSecondary)
                 }
                 Text(StreamSR11Format.duration(song.durationMs))
                     .font(.caption)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.themeSecondary)
                     .frame(width: 52, alignment: .trailing)
             }
             .padding(.horizontal, 12)
@@ -332,11 +332,11 @@ private struct DlnaRows<Item: Identifiable, Row: View>: View {
                 }
             }
         }
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(.themePanel)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(.quaternary, lineWidth: 1)
+                .stroke(.themeEdge, lineWidth: 1)
         )
     }
 }
@@ -350,21 +350,21 @@ private struct DlnaRow: View {
         HStack(spacing: 12) {
             Image(systemName: icon)
                 .font(.system(size: 14))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.themeSecondary)
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 13)).lineLimit(1)
                 if let subtitle {
                     Text(subtitle)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.themeSecondary)
                         .lineLimit(1)
                 }
             }
             Spacer()
             Image(systemName: "chevron.right")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.themeTertiary)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
@@ -396,7 +396,7 @@ struct DlnaArtwork: View {
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .stroke(.quaternary, lineWidth: 1)
+                    .stroke(.themeEdge, lineWidth: 1)
             )
             .task(id: key) {
                 image = nil

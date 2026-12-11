@@ -135,6 +135,7 @@ struct MiniPlayerView: View {
         .sheet(isPresented: $showResolveSheet) {
             UncertaintyResolutionSheet()
                 .environmentObject(model)
+                .themedPresentation()
         }
     }
 

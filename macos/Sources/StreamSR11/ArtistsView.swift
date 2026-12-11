@@ -15,7 +15,7 @@ struct ArtistsView: View {
                                 .font(.system(size: 14, weight: .medium))
                             Text("\(artist.albumCount) albums · \(artist.trackCount) tracks")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.themeSecondary)
                         }
                         Spacer()
                         if artist.ambiguous {
@@ -29,6 +29,7 @@ struct ArtistsView: View {
             }
         }
         .listStyle(.inset)
+        .scrollContentBackground(.hidden)
         .navigationTitle("Artists")
         .overlay {
             if model.artists.isEmpty {
