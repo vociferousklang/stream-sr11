@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 — 2026-12-11
+
+- Replaced the app icon with the seven-bar spectrum mark used on the project page and website.
+- No changes to playback, the library or DLNA.
+
+See the [0.2.1 release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.1) for update instructions.
+
 ## 0.2.0 — 2026-12-11
 
 - Added DLNA music-server discovery and browsing of artists, albums, tracks and artwork.

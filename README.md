@@ -82,10 +82,10 @@ Only install copies from this project's GitHub releases. The application include
 
 ### Verify your download
 
-Each release provides a SHA-256 checksum alongside the installer. Download both files to the same directory, then run the following in Terminal from that directory (example for v0.2.0):
+Each release provides a SHA-256 checksum alongside the installer. Download both files to the same directory, then run the following in Terminal from that directory (example for v0.2.1):
 
 ```bash
-shasum -a 256 -c Stream-SR11-0.2.0.dmg.sha256
+shasum -a 256 -c Stream-SR11-0.2.1.dmg.sha256
 ```
 
 An OK result indicates that the file matches the published checksum. A checksum is not a substitute for Apple notarisation or independent publisher authentication.
@@ -132,6 +132,8 @@ Keep Stream SR11 open and the Mac awake while listening: the application maintai
 - If the SR11 stops responding, power-cycle the device.
 
 ## Release history
+
+**New in 0.2.1:** the app has a new icon, the seven-bar spectrum mark. See the [release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.1).
 
 **New in 0.2.0:** DLNA music-server discovery, browsing and playback. See the [release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.0) for details and [CHANGELOG.md](CHANGELOG.md) for earlier releases.
 
