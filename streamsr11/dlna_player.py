@@ -111,8 +111,7 @@ class DlnaPlayer:
     # Stopping this close to the end (ms) means that the song has finished.
     NEAR_END = 10_000
 
-    def __init__(self, browser, *, port=PORT, interval=1.0, timeout=8.0, shadow=None):
-        self._shadow = shadow
+    def __init__(self, browser, *, port=PORT, interval=1.0, timeout=8.0):
         self._browser = browser
         self._port = port
         self._interval = interval
@@ -483,45 +482,14 @@ class DlnaPlayer:
         """Ask the SR11 what it does, and follow it."""
         transport = self._ask("GetTransportInfo").get("CurrentTransportState")
         told = self._ask("GetPositionInfo")
-        recovering = self._failures > 0
         self._failures = 0
         uri = (told.get("TrackURI") or "").strip()
         position = _duration_ms(told.get("RelTime")) or 0
         duration = _duration_ms(told.get("TrackDuration"))
-        entry = self._queue[self._index]
-        if self._shadow is None:
-            self._follow(entry, uri, transport, position, duration)
-            return
-
-        # Capture the queue before Python acts. No URI leaves this player.
-        previous = self._last_position
-        observed = time.monotonic()
-        startup_ms = None if self._has_played else max(0, int((observed - self._started_at) * 1000))
-        following = self._following()
-        armed = self._armed
-        outcome = self._follow(entry, uri, transport, position, duration)
-        try:
-            relation = "missing" if not uri else "same" if uri == entry.uri else "other"
-            if (relation == "other" and armed is not None and armed is following
-                    and uri == armed.uri):
-                relation = "next"
-            if recovering and outcome == "Hold":
-                outcome = "Recover"
-            self._shadow.observe(
-                transport, told.get("RelTime"), told.get("TrackDuration"),
-                previous, position, duration,
-                transport == "PLAYING" and _advances(previous, position),
-                startup_ms=startup_ms,
-                decision=(observed, relation, following is not None, recovering,
-                          entry.song["duration_ms"], outcome),
-            )
-        except Exception:
-            # Diagnostic failure must never interrupt playback or poll retries.
-            self._shadow = None
+        self._follow(self._queue[self._index], uri, transport, position, duration)
 
     def _follow(self, entry, uri, transport, position, duration):
-        """Apply the Python policy and label the branch for passive comparison."""
-        outcome = "Hold"
+        """Follow what the SR11 reports for the current song."""
         if uri and uri != entry.uri:
             if self._armed is not None and uri == self._armed.uri:
                 if (not self._corrected and not self._near_end(self._now.position_ms)
@@ -529,25 +497,23 @@ class DlnaPlayer:
                         and not self._same(duration, self._armed.song["duration_ms"])):
                     # It names the next song but still plays this one.
                     self._start(self._index, again=True)
-                    return "Correct"
+                    return
                 entry = self._advance()
                 if entry is None:
-                    return "Correct"
-                outcome = "Adopt"
+                    return
             elif self._age() < self.SETTLE:
-                return "Wait"  # still about the song before
+                return  # still about the song before
             else:
                 self._armed = None
                 self._set(state="stopped", position_ms=0, problem=TAKEN)
-                return "Takeover"
+                return
         elif (self._armed is not None and self._armed.uri == entry.uri
               and transport == "PLAYING" and position < 5000
               and self._near_end(self._now.position_ms)):
             # The same song twice in a row: only the position tells.
             entry = self._advance()
             if entry is None:
-                return "Correct"
-            outcome = "Adopt"
+                return
 
         if transport == "PLAYING":
             self._notice(position)
@@ -560,7 +526,7 @@ class DlnaPlayer:
             late = self._age() > self.START_LIMIT
             if late and transport == "TRANSITIONING" and not self._has_played:
                 self._failed(entry)
-                return "Failed"
+                return
             # At first it still reports the old song's position and length.
             begun = self._steady and position <= self._age() * 1000 + 2000
             if transport == "PLAYING" and (begun or late):
@@ -568,7 +534,7 @@ class DlnaPlayer:
             if self._has_played and not self._sure and self._age() >= self.SURE:
                 if self._is_wrong(entry, duration):
                     self._start(self._index, again=True)
-                    return "Correct"
+                    return
                 self._sure, self._others = True, []
             state = "playing" if self._has_played else "starting"
             if transport == "PAUSED_PLAYBACK":
@@ -577,26 +543,22 @@ class DlnaPlayer:
                       duration_ms=duration or entry.song["duration_ms"], problem=None)
             self._arm()
         elif self._age() < self.SETTLE:
-            return "Wait"
+            return
         elif not self._has_played and not self._over(entry):
             self._failed(entry)
-            return "Failed"
+            return
         elif self._over(entry) or self._near_end(self._now.position_ms):
             # It finished, and the SR11 did not go on by itself.
             if self._following() is not None:
                 self._start(self._index + 1)
-                return "Advance"
             else:
                 self._index, self._armed = 0, None
                 self._set(state="stopped", position_ms=0,
                           duration_ms=self._queue[0].song["duration_ms"])
-                return "Finish"
         else:
             # Stopped on the SR11 itself or by another app.
             self._armed = None
             self._set(state="stopped", position_ms=0)
-            return "Interrupt"
-        return outcome
 
     def _advance(self):
         """The SR11 went on to the song it was told about."""

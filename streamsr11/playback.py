@@ -14,20 +14,12 @@ def progress_ms(payload):
 
 
 class PlaybackState:
-    staged = None
-
     def __init__(self):
         self.status = {}
         self.progress_ms = None
         self.revision = 0
 
-    def close(self):
-        """Release optional native state without discarding the final snapshot."""
-
-    def observe_status(self, raw, update, change=None):
-        self.update_status(update)
-
-    def observe_progress(self, raw, change=None):
+    def observe_progress(self, raw):
         value = progress_ms(raw)
         self.update_progress(value)
         return value
@@ -42,14 +34,14 @@ class PlaybackState:
             changed = any(k in song and song[k] != old.get(k) for k in ('id', 'pos_id'))
         self._merge(update, changed)
 
-    def _merge(self, update, changed, copy_fields=deepcopy):
+    def _merge(self, update, changed):
         if 'song' in update:
             song = update['song']
             if changed:
                 self.progress_ms = None
                 self.status['song'] = {}
-            self.status['song'] = {**self.status.get('song', {}), **copy_fields(song)}
-        self.status.update(copy_fields({k: v for k, v in update.items() if k != 'song'}))
+            self.status['song'] = {**self.status.get('song', {}), **deepcopy(song)}
+        self.status.update(deepcopy({k: v for k, v in update.items() if k != 'song'}))
         self.revision += 1
 
     def update_progress(self, value):

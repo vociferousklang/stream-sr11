@@ -10,8 +10,7 @@ OUTPUT="$DIR/build"
 if [ "$#" -eq 1 ] && [ "$1" = "--release" ]; then
     OUTPUT="$OUTPUT/public-release"
     "$DIR/vendor/python/bin/python3" -I -B "$ROOT/tools/check_release.py" --source
-    export STREAMSR11_RUST_SEARCH=1 STREAMSR11_RUST_DECODER=0
-    export STREAMSR11_RUST_PLAYBACK=0 STREAMSR11_RUST_CONNECTION=0
+    export STREAMSR11_RUST_SEARCH=1
     unset CARGO_BUILD_TARGET
 elif [ "$#" -ne 0 ]; then
     echo "Usage: build_app.sh [--release]" >&2
@@ -75,41 +74,6 @@ if [ "$SEARCH" = 1 ]; then
     }
     mkdir -p "$APP/Contents/Resources/licenses"
     cp "$RUST_NOTICE" "$APP/Contents/Resources/licenses/Rust-std-COPYRIGHT.html"
-fi
-
-if [ "${STREAMSR11_RUST_DECODER:-0}" = 1 ]; then
-    echo "== Optional Rust LOCAL decoder =="
-    CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=~"$'\x1f'"--remap-path-prefix=$ROOT=." \
-        cargo build --offline --locked --release --manifest-path "$ROOT/rust/decoder-bridge/Cargo.toml" \
-        --target-dir "$ROOT/rust/decoder-bridge/target"
-    mkdir -p "$APP/Contents/Frameworks"
-    DYLIB="libsr11_decoder_bridge.dylib"
-    cp "$ROOT/rust/decoder-bridge/target/release/$DYLIB" "$APP/Contents/Frameworks/"
-    codesign --force --sign - "$APP/Contents/Frameworks/$DYLIB"
-fi
-
-if [ "${STREAMSR11_RUST_CONNECTION:-0}" = 1 ]; then
-    echo "== Optional Rust connection policy =="
-    CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=~"$'\x1f'"--remap-path-prefix=$ROOT=." \
-        cargo build --offline --locked --release --manifest-path "$ROOT/rust/connection-bridge/Cargo.toml" \
-        --target-dir "$ROOT/rust/connection-bridge/target"
-    mkdir -p "$APP/Contents/Frameworks"
-    DYLIB="libsr11_connection_bridge.dylib"
-    cp "$ROOT/rust/connection-bridge/target/release/$DYLIB" "$APP/Contents/Frameworks/"
-    codesign --force --sign - "$APP/Contents/Frameworks/$DYLIB"
-fi
-
-if [ "${STREAMSR11_RUST_PLAYBACK:-0}" = 1 ]; then
-    echo "== Optional Rust LOCAL playback observer =="
-    CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=~"$'\x1f'"--remap-path-prefix=$ROOT=." \
-        cargo build --offline --locked --release --manifest-path "$ROOT/rust/playback-bridge/Cargo.toml" \
-        --target-dir "$ROOT/rust/playback-bridge/target"
-    mkdir -p "$APP/Contents/Frameworks"
-    DYLIB="libsr11_playback_bridge.dylib"
-    cp "$ROOT/rust/playback-bridge/target/release/$DYLIB" "$APP/Contents/Frameworks/"
-    codesign --force --sign - "$APP/Contents/Frameworks/$DYLIB"
-    mkdir -p "$APP/Contents/Resources/licenses"
-    cp "$ROOT/licenses/rust-playback.txt" "$APP/Contents/Resources/licenses/"
 fi
 
 echo "== Included Python =="

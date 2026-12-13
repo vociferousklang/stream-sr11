@@ -15,7 +15,6 @@ import threading
 import time
 from typing import Callable, Optional
 
-from . import rust_connection
 from .client import TCP_PORT
 from .lifecycle import CloseReason, ConnectionPhase, ConnectionState
 from .local import LocalSession
@@ -30,6 +29,9 @@ class ConnectionBusyError(RuntimeError):
     """The supervisor is exclusively owned by another attached observer/session."""
 
 
+# Sentinel results of _recovery; real delays are never negative.
+_FAILED = -1.0
+_CANCELLED = -2.0
 _RETRYABLE = frozenset({
     CloseReason.REFUSED,
     CloseReason.CONNECT_TIMEOUT,
@@ -131,7 +133,7 @@ class ConnectionSupervisor:
             return self._session
 
     def is_current_generation(self, generation: int) -> bool:
-        return rust_connection.current(self.snapshot(), generation)
+        return self.snapshot().is_current_generation(generation)
 
     def _check_owner(self, owner):
         if self._attached_owner is not None:
@@ -191,7 +193,7 @@ class ConnectionSupervisor:
         with self._lock:
             t = self._clock() if now is None else now
             if self._state.connected and (generation is None or
-                                          rust_connection.current(self._state, generation)):
+                                          self._state.is_current_generation(generation)):
                 self._state = replace(self._state, last_activity_at=t)
             return self._state
 
@@ -205,7 +207,7 @@ class ConnectionSupervisor:
             raise ValueError('A CloseReason is required')
         with self._lock:
             self._check_owner(owner)
-            if generation is not None and not rust_connection.current(self._state, generation):
+            if generation is not None and not self._state.is_current_generation(generation):
                 return self._state
             if self._state.connected:
                 self._state = replace(
@@ -247,14 +249,10 @@ class ConnectionSupervisor:
     def _recovery(self, reason, attempt):
         cancelled = self._cancel.is_set()
         if cancelled or reason == CloseReason.CANCELLED:
-            expected = rust_connection.CANCELLED
-        elif attempt >= self._max_attempts or reason not in _RETRYABLE:
-            expected = rust_connection.FAILED
-        else:
-            expected = self._backoff_seconds(attempt)
-        return rust_connection.recovery(
-            reason, attempt, self._max_attempts, cancelled, self._initial_backoff,
-            self._max_backoff, self._backoff_multiplier, expected)
+            return _CANCELLED
+        if attempt >= self._max_attempts or reason not in _RETRYABLE:
+            return _FAILED
+        return self._backoff_seconds(attempt)
 
     def connect(self, *, owner=None) -> ConnectionState:
         """Establish one identified session or raise after bounded attempts.
@@ -314,7 +312,7 @@ class ConnectionSupervisor:
                     reason = classify_connection_error(exc)
                     now = self._clock()
                     delay = self._recovery(reason, attempt)
-                    if delay == rust_connection.CANCELLED:
+                    if delay == _CANCELLED:
                         self._state = replace(
                             self._state, phase=ConnectionPhase.DISCONNECTED,
                             attempt=attempt, closed_at=now,
@@ -322,7 +320,7 @@ class ConnectionSupervisor:
                             next_retry_at=None, backoff_seconds=None,
                         )
                         raise ConnectionCancelled('Connection attempt cancelled') from exc
-                    if delay == rust_connection.FAILED:
+                    if delay == _FAILED:
                         self._state = replace(
                             self._state, phase=ConnectionPhase.FAILED,
                             attempt=attempt, closed_at=now, close_reason=reason,

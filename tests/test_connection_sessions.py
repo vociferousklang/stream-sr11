@@ -4,22 +4,15 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from streamsr11 import rust_connection as bridge
 from streamsr11.connection import ConnectionCancelled, ConnectionSupervisor
-from streamsr11.lifecycle import CloseReason, ConnectionPhase
+from streamsr11.lifecycle import CloseReason
 from streamsr11.live_controller import LivePlaybackController
-from streamsr11.protocol import ProtocolError
 from streamsr11.shared_session import _BorrowedSessionLease
 from tests import test_attached
 from tests.test_connection_supervisor import FakeFactory, FakeSession
 
 
 class SessionTests(unittest.TestCase):
-    def setUp(self):
-        active = patch.object(bridge, "_native", None)
-        active.start()
-        self.addCleanup(active.stop)
-
     def test_cancel_while_identity_is_in_flight(self):
         factory = FakeFactory()
         entered, resume = threading.Event(), threading.Event()
@@ -90,53 +83,8 @@ class SessionTests(unittest.TestCase):
         self.assertTrue(session.snapshot().connected)
         self.assertTrue(session.sequence_snapshot().connected)
 
-    def test_missing_library(self):
-        with patch.object(bridge, "Binding", side_effect=OSError), self.assertLogs(bridge.__name__):
-            self.assertFalse(bridge.configure(True))
-        self.assertEqual(bridge.settle(1, 2, 2), 1)
-
-
-@unittest.skipUnless(bridge._DEVELOPMENT.is_file(), "build rust/connection-bridge first")
-class RustSessionTests(SessionTests):
-    def setUp(self):
-        super().setUp()
-        self.assertTrue(bridge.configure(True))
-        self.binding = bridge._native
-
-    def test_unsafe_retry_is_rejected(self):
-        factory = FakeFactory(identity="unexpected")
-        sup = ConnectionSupervisor(factory, initial_backoff=0)
-        with patch.object(self.binding, "failure", return_value=0), \
-                self.assertLogs(bridge.__name__), self.assertRaises(ProtocolError):
-            sup.connect()
-        self.assertEqual((factory.calls, factory.exit_calls), (1, 1))
-        self.assertEqual(sup.state.phase, ConnectionPhase.FAILED)
-        self.assertIsNone(bridge._native)
-
-    def test_broken_bridge_keeps_bounded_retry(self):
-        factory = FakeFactory(fail_calls=[1, 2])
-        waits = []
-        sup = ConnectionSupervisor(factory, waiter=waits.append)
-        self.addCleanup(sup.release)
-        with patch.object(self.binding, "failure", side_effect=OSError) as fn, \
-                self.assertLogs(bridge.__name__):
-            self.assertEqual(sup.connect().attempt, 3)
-            fn.assert_called_once()
-        self.assertEqual(waits, [2, 4])
-        self.assertEqual(factory.calls, 3)
-
-    def test_native_cannot_authorise_stale_session(self):
-        sup = ConnectionSupervisor(FakeFactory())
-        self.addCleanup(sup.release)
-        sup.connect()
-        with patch.object(self.binding, "current", return_value=1), self.assertLogs(bridge.__name__):
-            self.assertFalse(sup.is_current_generation(0))
-        self.assertIsNone(bridge._native)
-
-    def test_settle_delay_cannot_be_shortened(self):
-        with patch.object(self.binding, "settle", return_value=0), \
-                patch("streamsr11.live_controller.time.monotonic", return_value=20.5), \
-                patch("streamsr11.live_controller.time.sleep") as wait, \
-                self.assertLogs(bridge.__name__):
+    def test_settle_waits_out_the_remaining_delay(self):
+        with patch("streamsr11.live_controller.time.monotonic", return_value=20.5), \
+                patch("streamsr11.live_controller.time.sleep") as wait:
             LivePlaybackController._settle(20)
             wait.assert_called_once_with(1.5)
