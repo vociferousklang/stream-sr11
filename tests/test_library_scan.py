@@ -157,6 +157,19 @@ class FailedScanTests(ScanTestCase):
         with FakeSR11(60, drop_after=30) as device:
             self.assert_kept(self.scan(device), "interrupted")
 
+    def test_retry_after_disconnect_publishes_new_library_without_restart(self):
+        with FakeSR11(72, drop_after=30) as device:
+            scanner = self.scanner(device)
+            scanner.start("127.0.0.1")
+            self.assert_kept(self.finish(scanner), "interrupted")
+
+            device.drop_after = None
+            scanner.start("127.0.0.1")
+            status = self.finish(scanner)
+            self.assertEqual(status["state"], "finished", status)
+            self.assertEqual(self.library.stats()["track_count"], 72)
+            self.assertLessEqual(set(device.commands), LISTING_COMMANDS)
+
     def test_library_that_changes_during_the_scan(self):
         with FakeSR11(60, grow_after=45) as device:
             self.assertIn(
