@@ -6,6 +6,7 @@
 - Show DLNA playback in the mini player and the menu bar, with controls, seeking and a heart for the current song.
 - Add saved playlists. Create, rename and delete them from the sidebar's Playlists section, add albums and songs from their right-click menus, drag songs into order and play a playlist through the queue. They are kept on this Mac and keep their songs after a new scan.
 - Remove the switched-off Rust connection, decoder, playback and DLNA experiments and their build options. The Rust search helper and its Python fallback are unchanged.
+- Check GitHub for a newer version when the app opens (can be turned off) and from **Check for Updates…** in the app menu and **Settings → Updates**. A newer version opens its download page; nothing is downloaded or installed automatically, and no library data or settings are changed.
 
 ## 0.3.4 — 2026-12-13
 

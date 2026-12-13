@@ -4,6 +4,7 @@ import StreamSR11Core
 
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var updater: SoftwareUpdater
     @State private var configuration = BackendConfiguration.load()
     @State private var statusMessage: String?
     @State private var showDiagnostics = false
@@ -129,6 +130,31 @@ struct SettingsView: View {
                 }
             }
             .tabItem { Label("Advanced", systemImage: "slider.horizontal.3") }
+
+            settingsForm {
+                Section("Software updates") {
+                    LabeledContent("This version", value: updater.currentVersion)
+                    Toggle("Check for updates when Stream SR11 opens", isOn: Binding(
+                        get: { updater.checksAtLaunch },
+                        set: { updater.checksAtLaunch = $0 }
+                    ))
+                    .disabled(!updater.isEnabled)
+                    HStack(spacing: 10) {
+                        Button("Check for Updates…") {
+                            updater.checkForUpdates()
+                        }
+                        .disabled(!updater.isEnabled || !updater.canCheckForUpdates)
+                        Spacer()
+                        Text(lastCheckText)
+                            .font(.caption)
+                            .foregroundStyle(.themeSecondary)
+                    }
+                    Text("Stream SR11 asks GitHub for the newest version and, if there is one, opens its download page. Nothing is downloaded or installed by itself, and your library, favourites, history, covers and settings are never changed.")
+                        .font(.caption)
+                        .foregroundStyle(.themeSecondary)
+                }
+            }
+            .tabItem { Label("Updates", systemImage: "arrow.down.circle") }
         }
         .frame(width: 700, height: 580)
         .background { PageBackdrop() }
@@ -145,6 +171,12 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .padding(.horizontal, 8)
+    }
+
+    private var lastCheckText: String {
+        guard updater.isEnabled else { return "Update checks are off in this copy." }
+        guard let date = updater.lastCheck else { return "Not checked since the app opened" }
+        return "Last checked " + date.formatted(date: .abbreviated, time: .shortened)
     }
 
     private var backendStatus: String {

@@ -4,6 +4,7 @@ import SwiftUI
 struct StreamSR11App: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = AppModel()
+    @StateObject private var updater = SoftwareUpdater()
     @AppStorage(MiniPlayerKeys.showMenuBar) private var showMenuBar = true
 
     var body: some Scene {
@@ -16,11 +17,20 @@ struct StreamSR11App: App {
                     appDelegate.model = model
                     await model.start()
                 }
+                .task {
+                    await updater.checkOnLaunch()
+                }
         }
         .defaultSize(width: 1180, height: 760)
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified(showsTitle: true))
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") {
+                    updater.checkForUpdates()
+                }
+                .disabled(!updater.isEnabled || !updater.canCheckForUpdates)
+            }
             CommandMenu("Library") {
                 Button("Search Library") {
                     NotificationCenter.default.post(name: .streamSR11FocusSearch, object: nil)
@@ -80,6 +90,7 @@ struct StreamSR11App: App {
                 .appearancePalette()
                 .environmentObject(model)
                 .environmentObject(model.dlnaPlayer)
+                .environmentObject(updater)
         }
     }
 }

@@ -166,6 +166,7 @@ Earlier releases introduced DLNA discovery and playback, expanded appearance the
 - The application communicates directly with the SR11 on your local network. It has no accounts, analytics or tracking.
 - In DLNA mode the application discovers servers and reads lists and covers from the selected server without modifying it or saving what it reads. The SR11 fetches the selected music directly from the server; the Mac sends the track address.
 - MusicBrainz artwork retrieval is initiated only on request. Artist, album and sometimes track names are sent to MusicBrainz, with images retrieved from the Cover Art Archive. These services also receive your internet address.
+- Update check: when the app opens, it asks GitHub for the newest published version (turn this off in **Settings → Updates**; **Check for Updates…** is also in the app menu). The request names the app and its version, and GitHub sees your internet address. If there is a newer version, the app offers to open its download page. Nothing is downloaded or installed automatically, and the library, favourites, history, covers and settings are not changed.
 - The safety log records commands that were sent but not confirmed, preventing blind replay of uncertain commands. Do not delete it.
 - The application does not modify the device firmware or files on the attached music drive.
 
