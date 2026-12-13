@@ -500,11 +500,25 @@ class EnrichmentTests(unittest.TestCase):
                 cache.close()
 
     def test_job_manager_rejects_start_while_cancelling(self):
+        # Keep the worker alive until the second start has been attempted.
+        release = threading.Event()
+        enrich = self.service.enrich_missing
+
+        def wait_then_enrich(**kwargs):
+            release.wait(timeout=5)
+            return enrich(**kwargs)
+
+        self.service.enrich_missing = wait_then_enrich
         manager = EnrichmentJobManager(self.service)
         job_id = manager.start(album_ids=[self.alpha_id])
-        manager._jobs[job_id].status = "cancelling"
-        with self.assertRaises(EnrichmentError):
-            manager.start(album_ids=[self.alpha_id])
+        try:
+            self.assertTrue(manager.cancel(job_id))
+            with self.assertRaises(EnrichmentError):
+                manager.start(album_ids=[self.alpha_id])
+        finally:
+            release.set()
+            manager._jobs[job_id].thread.join(timeout=5)
+        self.assertEqual(manager.get(job_id)["status"], "cancelled")
 
 
 if __name__ == "__main__":

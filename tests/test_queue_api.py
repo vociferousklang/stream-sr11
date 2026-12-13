@@ -255,6 +255,7 @@ class QueueAPITests(unittest.TestCase):
             real_queue.close()
 
     def test_queue_unavailable_when_not_configured(self):
+        self.addCleanup(self.queue.close)
         self.api.queue = None
         status, body = self.request("/v1/queue", method="GET")
         self.assertEqual(status, 503)
