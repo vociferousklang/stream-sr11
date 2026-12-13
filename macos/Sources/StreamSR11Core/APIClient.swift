@@ -657,6 +657,47 @@ public final class StreamSR11APIClient: @unchecked Sendable {
         return data
     }
 
+    // --- saved playlists (this Mac only) ---------------------------------
+
+    public func playlists() async throws -> PlaylistsResponse {
+        try await get("/v1/local/user/playlists")
+    }
+
+    public func playlist(_ id: Int) async throws -> PlaylistDetail {
+        try await get("/v1/local/user/playlists/\(id)")
+    }
+
+    public func createPlaylist(name: String,
+                               with addition: PlaylistAddition = PlaylistAddition())
+        async throws -> PlaylistDetail {
+        var body = addition.body
+        body["name"] = name
+        return try await post("/v1/local/user/playlists", body: body)
+    }
+
+    public func renamePlaylist(_ id: Int, name: String) async throws -> PlaylistDetail {
+        try await post("/v1/local/user/playlists/\(id)/rename", body: ["name": name])
+    }
+
+    public func deletePlaylist(_ id: Int) async throws -> PlaylistsResponse {
+        try await post("/v1/local/user/playlists/\(id)/delete", body: [:])
+    }
+
+    public func addToPlaylist(_ id: Int, _ addition: PlaylistAddition)
+        async throws -> PlaylistDetail {
+        try await post("/v1/local/user/playlists/\(id)/add", body: addition.body)
+    }
+
+    public func removeFromPlaylist(_ id: Int, entry: Int) async throws -> PlaylistDetail {
+        try await post("/v1/local/user/playlists/\(id)/remove", body: ["entry": entry])
+    }
+
+    public func movePlaylistSong(_ id: Int, entry: Int, to index: Int)
+        async throws -> PlaylistDetail {
+        try await post("/v1/local/user/playlists/\(id)/move",
+                       body: ["entry": entry, "index": index])
+    }
+
     public func dlnaPlayer() async throws -> DlnaPlayerStatus {
         try await get("/v1/local/dlna/player")
     }

@@ -50,6 +50,11 @@ struct ContentView: View {
                 .environmentObject(model)
                 .themedPresentation()
         }
+        .sheet(item: $model.playlistDraft) { addition in
+            NewPlaylistSheet(addition: addition)
+                .environmentObject(model)
+                .themedPresentation()
+        }
         .sheet(item: $model.deviceSheet) { sheet in
             Group {
                 switch sheet {
@@ -105,6 +110,9 @@ struct ContentView: View {
                     }
                     .navigationDestination(for: GenreSummary.self) { genre in
                         GenreDetailView(genre: genre).libraryPageChrome()
+                    }
+                    .navigationDestination(for: PlaylistSummary.self) { playlist in
+                        PlaylistDetailView(summary: playlist).id(playlist.id).libraryPageChrome()
                     }
                     .navigationDestination(for: DlnaPlace.self) { place in
                         DlnaListView(place: place).id(place).libraryPageChrome(dlna: true)

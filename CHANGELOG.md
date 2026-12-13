@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add saved playlists. Create, rename and delete them from the sidebar's Playlists section, add albums and songs from their right-click menus, drag songs into order and play a playlist through the queue. They are kept on this Mac and keep their songs after a new scan.
+
 ## 0.3.4 — 2026-12-13
 
 - Show waveform covers in 12 colour palettes when album or track artwork is missing. The title and artist determine the design.

@@ -95,6 +95,11 @@ struct AlbumDetailView: View {
                     } label: {
                         Label("Add to Queue", systemImage: "text.badge.plus")
                     }
+                    AddToPlaylistMenu(
+                        addition: PlaylistAddition(albumID: album.id, label: album.name),
+                        asButton: true,
+                    )
+                    .fixedSize()
                     Button {
                         showArtworkSheet = true
                     } label: {
@@ -186,6 +191,7 @@ struct AlbumDetailView: View {
             Button("Add to Queue") {
                 Task { await model.addTrackToQueue(track) }
             }
+            AddToPlaylistMenu(addition: PlaylistAddition(trackIDs: [track.id], label: track.title))
             Divider()
             FavouriteMenuButton(kind: .track, id: track.id)
         }

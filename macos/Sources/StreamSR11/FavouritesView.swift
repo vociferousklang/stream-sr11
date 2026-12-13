@@ -122,6 +122,7 @@ struct AlbumCardGrid: View {
                     Button("Add Album to Queue") {
                         Task { await model.addAlbumToQueue(album) }
                     }
+                    AddToPlaylistMenu(addition: PlaylistAddition(albumID: album.id, label: album.name))
                     Divider()
                     FavouriteMenuButton(kind: .album, id: album.id)
                 }

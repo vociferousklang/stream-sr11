@@ -56,6 +56,7 @@ from .metadata import (
     ProviderThrottled,
     ProviderUnavailable,
 )
+from .playlists import PlaylistError, PlaylistNotFound
 from .user_library import UserLibraryError
 from .service import (
     CommandResult,
@@ -1044,6 +1045,10 @@ class _Handler(BaseHTTPRequestHandler):
             raise APIError(404, "not_found", "unknown endpoint")
 
     def _route_user_get(self, path):
+        if path == "/v1/local/user/playlists" or path.startswith(
+                "/v1/local/user/playlists/"):
+            self._route_playlists_get(path)
+            return
         params = parse_qs(urlparse(self.path).query, keep_blank_values=True)
 
         def respond(user):
@@ -1058,6 +1063,10 @@ class _Handler(BaseHTTPRequestHandler):
         self._send_user(respond)
 
     def _route_user_post(self, path):
+        if path == "/v1/local/user/playlists" or path.startswith(
+                "/v1/local/user/playlists/"):
+            self._route_playlists_post(path)
+            return
         body = self._read_json()
 
         def respond(user):
@@ -1076,6 +1085,89 @@ class _Handler(BaseHTTPRequestHandler):
             raise APIError(404, "not_found", "unknown endpoint")
 
         self._send_user(respond)
+
+    def _route_playlists_get(self, path):
+        parts = path.split("/")[5:]  # after /v1/local/user/playlists
+
+        def respond(playlists):
+            if not parts:
+                return playlists.summaries()
+            if len(parts) == 1:
+                return playlists.detail(_path_int(parts[0], "playlist id"))
+            raise APIError(404, "not_found", "unknown endpoint")
+
+        self._send_playlists(respond)
+
+    def _route_playlists_post(self, path):
+        parts = path.split("/")[5:]
+        body = self._read_json()
+
+        def songs():
+            track_ids = body.get("track_ids", [])
+            if (not isinstance(track_ids, list) or len(track_ids) > 5000
+                    or any(type(value) is not int for value in track_ids)):
+                raise APIError(
+                    422, "invalid_body", "track_ids must be a list of integers",
+                )
+            return track_ids, _optional_int(body, "album_id")
+
+        def respond(playlists):
+            if not parts:
+                track_ids, album_id = songs()
+                return playlists.create(
+                    _required_string(body, "name"), track_ids, album_id,
+                )
+            if len(parts) != 2:
+                raise APIError(404, "not_found", "unknown endpoint")
+            playlist_id = _path_int(parts[0], "playlist id")
+            action = parts[1]
+            if action == "rename":
+                return playlists.rename(
+                    playlist_id, _required_string(body, "name"),
+                )
+            if action == "delete":
+                return playlists.delete(playlist_id)
+            if action == "add":
+                track_ids, album_id = songs()
+                return playlists.add(playlist_id, track_ids, album_id)
+            if action == "remove":
+                return playlists.remove(
+                    playlist_id, _required_int(body, "entry"),
+                )
+            if action == "move":
+                index = _required_int(body, "index")
+                if index < 0:
+                    raise APIError(422, "invalid_body", "index is invalid")
+                return playlists.move(
+                    playlist_id, _required_int(body, "entry"), index,
+                )
+            raise APIError(404, "not_found", "unknown endpoint")
+
+        self._send_playlists(respond)
+
+    def _send_playlists(self, respond):
+        """Saved playlists: a local file only, never the device."""
+        playlists = self.server.api.playlists
+        if playlists is None:
+            raise APIError(
+                503, "playlists_unavailable", "playlists are unavailable",
+            )
+        try:
+            self._send_json(200, respond(playlists))
+        except APIError:
+            raise
+        except PlaylistNotFound as exc:
+            raise APIError(404, "not_found", str(exc)) from exc
+        except PlaylistError as exc:
+            raise APIError(503, "playlists_unavailable", str(exc)) from exc
+        except CachedLibraryUnavailable as exc:
+            raise APIError(503, "cache_unavailable", str(exc)) from exc
+        except CachedLibraryStaleError as exc:
+            raise APIError(409, "stale_catalogue", str(exc)) from exc
+        except (CachedLibraryNotFound, LibraryNotFoundError) as exc:
+            raise APIError(404, "not_found", str(exc)) from exc
+        except (ValueError, TypeError) as exc:
+            raise APIError(422, "invalid_request", str(exc)) from exc
 
     def _send_user(self, respond):
         """Favourites and history: local file only, never the device."""
@@ -1874,7 +1966,8 @@ class LocalHTTPAPI:
                  config: HTTPAPIConfig = HTTPAPIConfig(),
                  cached_library=None, enrichment=None,
                  enrichment_jobs=None, queue=None, user_library=None,
-                 scanner=None, finder=None, dlna=None, dlna_player=None):
+                 scanner=None, finder=None, dlna=None, dlna_player=None,
+                 playlists=None):
         if service is None and cached_library is None:
             raise ValueError("a service or cached library is required")
         if service is not None:
@@ -1905,6 +1998,7 @@ class LocalHTTPAPI:
         self.finder = finder
         self.dlna = dlna
         self.dlna_player = dlna_player
+        self.playlists = playlists
         self.shutdown_error = None
         self.config = config
         self.token = config.token or secrets.token_urlsafe(32)
