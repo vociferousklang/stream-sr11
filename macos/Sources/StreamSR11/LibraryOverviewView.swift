@@ -33,7 +33,7 @@ struct LibraryOverviewView: View {
             }
             .padding(TATheme.pagePadding + 4)
         }
-        .background(.themeGround)
+        .background(.pageFill)
         .navigationTitle("Library")
     }
 

@@ -134,11 +134,11 @@ private extension View {
             if !dlna { ConnectionBanner() }
             self
         }
-        .background(.themeGround)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if playbackBar {
                 PlaybackBar(onDlnaPage: dlna)
             }
         }
+        .background { PageBackdrop() }
     }
 }

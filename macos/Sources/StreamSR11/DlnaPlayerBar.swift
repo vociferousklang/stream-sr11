@@ -53,7 +53,7 @@ struct DlnaPlayerBar: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 9)
-        .background(.themePanel)
+        .background { FrostBar() }
         .overlay(alignment: .top) { Divider() }
     }
 

@@ -26,7 +26,7 @@ struct RecentlyPlayedView: View {
                 LoadingView(message: "Loading history…")
             }
         }
-        .background(.themeGround)
+        .background(.pageFill)
         .task {
             // Keep the open page up to date while music plays.
             while !Task.isCancelled {

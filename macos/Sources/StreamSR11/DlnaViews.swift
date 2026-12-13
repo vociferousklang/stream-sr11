@@ -18,7 +18,7 @@ struct DlnaServersView: View {
                 servers(found.servers)
             }
         }
-        .background(.themeGround)
+        .background(.pageFill)
         .task(id: model.backendSession) {
             // The first visit, or the helper has restarted and forgotten them.
             if model.dlnaSearch == .notStarted { search() }
@@ -103,7 +103,7 @@ struct DlnaListView: View {
             }
             .padding(TATheme.pagePadding)
         }
-        .background(.themeGround)
+        .background(.pageFill)
         .navigationTitle(place.title)
         .task { if !listing.isStarted { await loadMore() } }
     }

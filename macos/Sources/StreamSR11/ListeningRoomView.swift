@@ -188,8 +188,8 @@ struct ListeningBackdrop: View {
 
     var body: some View {
         ZStack {
-            Color(palette.background)
-            if !palette.reducesTransparency {
+            PageBackdrop()
+            if !palette.reducesTransparency && !palette.usesFrost {
                 if palette.usesArtworkBackdrop, let albumID {
                     ArtworkImage(albumID: albumID, name: name, cornerRadius: 0)
                         .frame(width: 720, height: 720)
@@ -249,6 +249,8 @@ struct GlassPanel: ViewModifier {
             .background {
                 if palette.reducesTransparency {
                     shape.fill(Color(palette.solid))
+                } else if palette.usesFrost {
+                    shape.fill(Color(palette.surfaceFill))
                 } else {
                     shape.fill(.ultraThinMaterial.opacity(0.35))
                     shape.fill(Color(palette.glass))

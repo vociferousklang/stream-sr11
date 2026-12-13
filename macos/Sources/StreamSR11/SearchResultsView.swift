@@ -36,7 +36,7 @@ struct SearchResultsView: View {
                 )
             }
         }
-        .background(.themeGround)
+        .background(.pageFill)
     }
 
     private func section(_ group: SearchGroup, _ results: SearchResponse)
@@ -103,7 +103,7 @@ struct SearchGroupView: View {
             }
             .padding(TATheme.pagePadding)
         }
-        .background(.themeGround)
+        .background(.pageFill)
         .navigationTitle(route.group.title)
         .task(id: model.catalogueSession) {
             pages = []

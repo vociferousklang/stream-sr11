@@ -2,6 +2,7 @@ import SwiftUI
 import StreamSR11Core
 
 struct SidebarView: View {
+    @Environment(\.schemePalette) private var palette
     var searchFocused: FocusState<Bool>.Binding
 
     @EnvironmentObject private var model: AppModel
@@ -27,8 +28,20 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
+        .modifier(FrostSidebarSymbols())
         .scrollContentBackground(.hidden)
-        .background(.themeGround)
+        .background {
+            if palette.usesFrost {
+                SidebarMaterial()
+                    .overlay(Color(palette.background).opacity(0.74))
+                    .overlay(PageBackdrop().opacity(0.48))
+                    .overlay(Color(palette.glass).opacity(0.4))
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            } else {
+                Color(palette.background)
+            }
+        }
         .safeAreaInset(edge: .top, spacing: 0) {
             LibrarySearchField(text: $model.searchText, focused: searchFocused)
                 .padding(.horizontal, 10)
@@ -64,5 +77,39 @@ struct SidebarView: View {
         .padding(.horizontal, 12)
         .padding(.bottom, 10)
         .padding(.top, 8)
+    }
+}
+
+/// Use the system sidebar blur without changing the window's opacity.
+private struct SidebarMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .sidebar
+        view.blendingMode = .behindWindow
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+}
+
+private struct FrostSidebarSymbols: ViewModifier {
+    @Environment(\.schemePalette) private var palette
+
+    func body(content: Content) -> some View {
+        if palette.usesFrost {
+            content.labelStyle(FrostLabel())
+        } else {
+            content
+        }
+    }
+
+    private struct FrostLabel: LabelStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            Label {
+                configuration.title
+            } icon: {
+                configuration.icon.foregroundStyle(.themeSecondary)
+            }
+        }
     }
 }

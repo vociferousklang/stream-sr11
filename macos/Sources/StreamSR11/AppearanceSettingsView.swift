@@ -17,7 +17,7 @@ struct AppearanceSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Colour scheme")
+                Text("Colour scheme · \(selected.displayName)")
                     .font(.headline)
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(AppearanceScheme.allCases) { scheme in

@@ -3,6 +3,7 @@ import StreamSR11Core
 
 struct QueueView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.schemePalette) private var palette
 
     var body: some View {
         ScrollView {
@@ -31,7 +32,7 @@ struct QueueView: View {
             }
             .padding(TATheme.pagePadding + 4)
         }
-        .background(.themeGround)
+        .background(.pageFill)
         .navigationTitle("Play Queue")
         .task { await model.refreshQueue() }
     }
@@ -252,7 +253,7 @@ struct QueueView: View {
                     if isCurrent {
                         Image(systemName: "speaker.wave.2.fill")
                             .font(.system(size: 10))
-                            .foregroundStyle(.themeAccent)
+                            .foregroundStyle(Color(palette.usesFrost ? palette.progressFill : palette.accent))
                     } else if role == .lastFromQueue {
                         Text("Last from queue")
                             .font(.caption2)

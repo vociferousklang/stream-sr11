@@ -117,7 +117,7 @@ struct AlbumsGridView: View {
                 .padding(TATheme.pagePadding)
             }
         }
-        .background(.themeGround)
+        .background(.pageFill)
         .navigationTitle("Albums")
         .sheet(item: $artworkAlbum) { album in
             ArtworkEnrichmentSheet(album: album)

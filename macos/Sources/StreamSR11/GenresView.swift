@@ -68,7 +68,7 @@ struct GenresView: View {
                 .padding(TATheme.pagePadding)
             }
         }
-        .background(.themeGround)
+        .background(.pageFill)
         .navigationTitle("Genres")
     }
 }

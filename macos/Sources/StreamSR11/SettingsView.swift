@@ -131,7 +131,7 @@ struct SettingsView: View {
             .tabItem { Label("Advanced", systemImage: "slider.horizontal.3") }
         }
         .frame(width: 700, height: 580)
-        .background(.themeGround)
+        .background { PageBackdrop() }
         .themedTitleBar()
         .onAppear {
             configuration = BackendConfiguration.load()

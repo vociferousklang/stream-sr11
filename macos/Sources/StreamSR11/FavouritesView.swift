@@ -25,7 +25,7 @@ struct FavouritesView: View {
                 LoadingView(message: "Loading favourites…")
             }
         }
-        .background(.themeGround)
+        .background(.pageFill)
     }
 
     private func content(_ favourites: FavouritesResponse) -> some View {

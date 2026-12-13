@@ -147,10 +147,29 @@ public struct SchemePalette: Equatable, Sendable {
     /// WCAG AA for normal text.
     public static let minimumTextContrast = 4.5
 
+    /// In Neon Frost the fill is composited by SwiftUI over the page,
+    /// rather than being flattened against a single colour in advance.
+    public var usesFrost: Bool { scheme == .neonFrost && !reducesTransparency }
+
+    public var surfaceFill: RGBA {
+        guard usesFrost else { return panelColour }
+        // Smoked indigo keeps the brightest cyan corner readable.
+        return RGBA(hex: 0x363750, alpha: 0.12 + 2 * glass.alpha)
+    }
+
+    public var playingFill: RGBA {
+        usesFrost ? progressFill.withAlpha(0.11) : highlight
+    }
+
+    public var frostStops: [RGBA] {
+        guard usesFrost else { return [background, background] }
+        return [RGBA(hex: 0x392156), RGBA(hex: 0x111329), RGBA(hex: 0x10394a)]
+    }
+
     /// The glass colour laid over the window ground.
     public var panelColour: RGBA { glass.composited(over: background) }
 
-    /// A panel with a little accent in it, for the row that is playing.
+    /// Opaque highlight for flat surfaces and reduced transparency.
     public var highlight: RGBA { panelColour.mixed(with: accent, amount: 0.12) }
 
     /// The lowest contrast of the secondary text and the status colours on
@@ -233,7 +252,7 @@ public struct SchemePalette: Equatable, Sendable {
                 text: RGBA(hex: 0xf4f0ff), secondaryText: RGBA(hex: 0xe6e1ff, alpha: 0.72),
                 glass: white.withAlpha(0.10), edge: RGBA(hex: 0x21e6ff, alpha: 0.25),
                 progressTrack: white.withAlpha(0.14), progressFill: RGBA(hex: 0x21e6ff),
-                accent: RGBA(hex: 0xff2bd6), onAccent: white,
+                accent: RGBA(hex: 0xc6aaff), onAccent: RGBA(hex: 0x111329),
                 solid: RGBA(hex: 0x14121f), solidEdge: RGBA(hex: 0x21e6ff),
                 edgeGlow: RGBA(hex: 0xff2bd6, alpha: 0.14), usesArtworkBackdrop: false,
                 status: .dark, reducesTransparency: false
