@@ -10,7 +10,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "0.3.0"
-BUILD = "9"
+BUILD = "10"
 PRIVATE = re.compile(rb"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|github_pat_[A-Za-z0-9_]{30,}|gh[pousr]_[A-Za-z0-9]{30,}|AKIA[A-Z0-9]{16}")
 FORBIDDEN = {".sqlite", ".sqlite3", ".db", ".pcap", ".pcapng", ".p12", ".mobileprovision",
              ".key", ".apk", ".pem", ".log", ".env"}

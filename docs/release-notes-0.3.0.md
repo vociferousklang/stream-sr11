@@ -1,6 +1,6 @@
 # Stream SR11 0.3.0
 
-Build 9 for Apple Silicon Macs running macOS 14 or later. The application
+Build 10 for Apple Silicon Macs running macOS 14 or later. The application
 uses an ad hoc signature and has not been notarised by Apple.
 
 ## What's changed
@@ -13,6 +13,8 @@ installation is needed to use the app.
 Opening a library after its catalogue changed could show old albums beside
 new tracks. The app now clears those caches when the library closes.
 The connection manager also ignores late updates from a previous connection.
+The local API now rejects ambiguous origins. Discovery filters announcements
+by multicast group, and the DLNA reader rejects XML document types.
 
 ## Updating
 
