@@ -5,7 +5,7 @@
 <h1 align="center">Stream SR11</h1>
 
 <p align="center"><strong>Digital music. Direct control.</strong></p>
-<p align="center">An independent native macOS controller for the FiiO SR11 network streamer.</p>
+<p align="center">An independent native macOS music library and DLNA controller for the FiiO SR11 network streamer.</p>
 
 <p align="center">
   <a href="https://github.com/vociferousklang/stream-sr11/releases/latest"><img src="https://img.shields.io/github/v/release/vociferousklang/stream-sr11?label=Release&amp;color=526b82" alt="Latest release"></a>
@@ -24,7 +24,7 @@
 
 ## Overview
 
-Explore music stored on your FiiO SR11's attached drive or on a DLNA music server, manage playback and access audio information through a dedicated macOS interface. Stream SR11 communicates directly with the device over your local network.
+Explore your collection, organise your listening queue and control your FiiO SR11 through a dedicated native macOS interface. Browse music on the SR11’s attached USB drive or a DLNA music server on your local network.
 
 **The SR11 remains the playback device.** Audio is delivered to your existing DAC or amplifier, not played through your Mac. No firmware modification or changes to the music files are required.
 
@@ -34,7 +34,7 @@ Stream SR11 is free, open-source software developed independently of FiiO. See [
 
 | Area | Capabilities |
 | --- | --- |
-| **Music library** | Automatic device discovery, local library cache, artwork-led album browsing, artist and genre views, sorting, filtering and integrated search (Command-K). Browse the cached library even when the SR11 is offline. |
+| **Music library** | Automatic device discovery, local library cache, artwork-led album browsing, artist and genre views, sorting, filtering and unified Rust-backed search (Command-K), with a Python fallback. Browse the cached library even when the SR11 is offline. |
 | **Local playback** | Play, pause, skip, seek, build and reorder a queue, save favourites and revisit listening history. |
 | **Network music (DLNA)** | Discover music servers, browse artists, albums, tracks and covers, and play music directly from the server on the SR11 with playback controls and an application-managed queue. |
 | **Audio information (local library)** | Track duration, sample rate, bit depth and PCM/DSD format, with album-level summaries. Information accumulates from device-reported data during playback. |
@@ -55,7 +55,7 @@ Stream SR11 is free, open-source software developed independently of FiiO. See [
 </tr>
 </table>
 
-Screenshots show the local-library interface using a demonstration library with fictional artists, albums and artwork; they predate the DLNA interface. See the [project website](https://vociferousklang.github.io/stream-sr11/#video) for a video walkthrough and interactive theme previews.
+Screenshots show the local-library interface from an earlier build, using a demonstration library with fictional artists, albums and artwork. They predate the DLNA interface. See the [project website](https://vociferousklang.github.io/stream-sr11/#video) for a video walkthrough and interactive theme previews.
 
 ## System requirements
 
@@ -82,10 +82,10 @@ Only install copies from this project's GitHub releases. The application include
 
 ### Verify your download
 
-Each release provides a SHA-256 checksum alongside the installer. Download both files to the same directory, then run the following in Terminal from that directory (example for v0.2.4):
+Each release provides a SHA-256 checksum alongside the installer. Download both files to the same directory, then run the following in Terminal from that directory (example for v0.3.0):
 
 ```bash
-shasum -a 256 -c Stream-SR11-0.2.4.dmg.sha256
+shasum -a 256 -c Stream-SR11-0.3.0.dmg.sha256
 ```
 
 An OK result indicates that the file matches the published checksum. A checksum is not a substitute for Apple notarisation or independent publisher authentication.
@@ -131,19 +131,11 @@ Keep Stream SR11 open and the Mac awake while listening: the application maintai
 - The mini player, favourites and listening history are currently limited to local-library playback.
 - If the SR11 stops responding, power-cycle the device.
 
-## Release history
+## What’s new
 
-**0.3.0** speeds up library search and fixes stale results after a catalogue refresh. See the [release notes](docs/release-notes-0.3.0.md).
+**v0.3.0 (Build 11)** introduces Rust-backed local library search with automatic Python fallback, fixes stale results after a catalogue refresh, and improves connection handling and local network validation. The audio playback path is unchanged. See the [release notes](docs/release-notes-0.3.0.md).
 
-**New in 0.2.4:** the Detached notice now appears when the SR11 leaves your queue, and clearer third-party notices: exact source links for every bundled part and fuller credits. See the [release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.4).
-
-**New in 0.2.3:** colour schemes now apply to the whole app. See the [release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.3).
-
-**New in 0.2.2:** credits for FreeType, the Independent JPEG Group, MusicBrainz and the Cover Art Archive. See the [release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.2).
-
-**New in 0.2.1:** the app has a new icon, the seven-bar spectrum mark. See the [release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.1).
-
-**New in 0.2.0:** DLNA music-server discovery, browsing and playback. See the [release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.0) for details and [CHANGELOG.md](CHANGELOG.md) for earlier releases.
+Earlier releases introduced DLNA discovery and playback, expanded appearance themes and refined queue status presentation. Browse the [complete changelog](CHANGELOG.md) or [release history](https://github.com/vociferousklang/stream-sr11/releases).
 
 ## Privacy and local data
 
@@ -161,7 +153,8 @@ For security-related reports, see [SECURITY.md](SECURITY.md).
 ```mermaid
 flowchart TD
     UI["macOS · Swift / SwiftUI"] <-->|"Loopback HTTP / JSON + events"| Backend["Python control backend"]
-    Backend <-->|"Read and update local data"| Cache["Local library and user state"]
+    Backend <-->|"Read and update local data"| Cache["SQLite catalogue and local user state"]
+    Backend <-->|"Local search queries"| Search["Rust search helper · Python fallback"]
     Backend <-->|"Local network · discovery and control"| SR11["FiiO SR11"]
     Drive["Attached music drive"] --> SR11
     Backend <-->|"Discovery and browsing"| Server["DLNA music server"]
@@ -169,7 +162,7 @@ flowchart TD
     SR11 -->|"Digital audio"| HiFi["DAC / amplifier"]
 ```
 
-The SwiftUI application provides the user interface; a bundled Python helper handles discovery, catalogue management and playback control. The helper exposes an authenticated loopback-only API to the Mac interface. The local device catalogue is stored in SQLite, separately from user-owned state. In DLNA mode the helper browses network music servers and manages the queue while the SR11 retrieves the audio directly.
+The SwiftUI application provides the user interface; a bundled Python helper handles discovery, catalogue management and playback control. The helper exposes an authenticated loopback-only API to the Mac interface. The local device catalogue is stored in SQLite, separately from user-owned state. A bundled Rust helper ranks local library search results; if it becomes unavailable, the Python backend handles search for the remainder of that library session. In DLNA mode the helper browses network music servers and manages the queue while the SR11 retrieves the audio directly.
 
 See [Architecture](docs/architecture.md) for component responsibilities and the playback safety model.
 
