@@ -12,6 +12,7 @@ Stream SR11 separates the macOS interface, local control and catalogue services,
 | [streamsr11/http_api.py](../streamsr11/http_api.py) | Loopback-only HTTP/JSON and server-sent events adapter for the service. |
 | [streamsr11/](../streamsr11/) | Device discovery, protocol/client, catalogue import and query, playback, queue, metadata and persistence. |
 | [streamsr11/dlna.py](../streamsr11/dlna.py) and [streamsr11/dlna_player.py](../streamsr11/dlna_player.py) | DLNA music-server discovery and browsing, renderer control and application-managed playback queue. |
+| [rust/search/](../rust/search/) and [streamsr11/rust_search.py](../streamsr11/rust_search.py) | Bundled local search helper and its Python integration; Python remains the fallback when the helper fails. |
 | [tests/](../tests/) and [macos/Tests/](../macos/Tests/) | Python and Swift tests, invented fixtures and a simulated device. |
 
 ## Data and control flow
@@ -20,6 +21,7 @@ Stream SR11 separates the macOS interface, local control and catalogue services,
 flowchart LR
     UI["SwiftUI interface"] <-->|"Authenticated local API"| Helper["Python helper"]
     Helper <-->|"Catalogue queries and import"| DB["SQLite catalogue"]
+    Helper <-->|"Local search queries"| Search["Rust search helper"]
     Helper <-->|"User preferences, history and safety state"| Local["Local user data"]
     Helper <-->|"Discovery and control"| Device["SR11"]
     Storage["Attached drive"] --> Device
@@ -31,6 +33,7 @@ flowchart LR
 - The application starts its bundled helper and receives its connection information through a local handshake. The local HTTP API is restricted to loopback and uses a bearer token.
 - The SR11 is reached over the local network. A live connection is established explicitly; cached browsing does not require a live device.
 - A catalogue refresh publishes a complete generation rather than a partially imported library. The device catalogue is separate from user-owned state.
+- The production build uses the Rust helper to rank local library search results. If it fails, the Python backend retries the query and uses Python search for the remainder of the library session. Other Rust components in the repository should not be assumed to replace their Python counterparts in the distributed app.
 - Technical audio details are recorded from device-reported information during playback; they are not a direct measurement of audio output quality.
 - MusicBrainz artwork enrichment is optional and contacts external metadata services only when requested.
 - DLNA browsing reads lists and covers from the selected music server without saving them. The helper sends media addresses to the SR11, which retrieves the audio from the server directly. The DLNA queue is managed by the app; the Mac must remain awake and the app open for queue progression.
