@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- Global library search uses a local Rust helper with automatic Python fallback.
+- Search stores fewer intermediate matches and releases cached catalogue data on close.
+- Reopening a library after a refresh now shows the current albums and tracks together.
+- Connection handling ignores late activity and disconnect reports from older sessions.
+
+See the [release notes](docs/release-notes-0.3.0.md).
+
 ## 0.2.4 — 2026-12-11
 
 - Fixed the orange Detached notice never appearing in the Listening Room, mini player and menu bar. When the SR11 moves on to a track outside the queue, they now say so and offer Play Queue. The notice stays hidden when you left the queue yourself (picked another track, paused the queue or removed the playing track) or when the queue has finished.

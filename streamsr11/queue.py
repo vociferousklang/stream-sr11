@@ -19,6 +19,8 @@ import time
 from typing import Callable, Iterable, Optional
 import uuid
 
+from . import queue_policy
+from .queue_order import Edit, plan
 from .library import BrowseContext
 from .service import SelectionRequest
 
@@ -187,10 +189,14 @@ class QueueState:
     def ordered_entries(self) -> list[QueueEntry]:
         by_id = {item.entry_id: item for item in self.entries}
         result = [by_id[entry_id] for entry_id in self.order if entry_id in by_id]
-        # Defensive: include entries that are not in the order list.
-        for item in self.entries:
-            if item not in result:
-                result.append(item)
+        # Preserve the old equality check only for malformed duplicate IDs.
+        if len(by_id) != len(self.entries):
+            for item in self.entries:
+                if item not in result:
+                    result.append(item)
+        else:
+            listed = set(self.order)
+            result.extend(item for item in self.entries if item.entry_id not in listed)
         return result
 
     def current_index(self) -> Optional[int]:
@@ -217,15 +223,23 @@ class QueueState:
             return self.entry(self.order[index - 1])
         return None
 
+    def manual_entry(self, *, forward: bool) -> Optional[QueueEntry]:
+        adjacent = self.next_entry() if forward else self.previous_entry()
+        step = queue_policy.manual(self.repeat, forward, adjacent is not None)
+        if step == queue_policy.Step.ADJACENT:
+            return adjacent
+        if self.entries and step in (queue_policy.Step.FIRST, queue_policy.Step.LAST):
+            return self.ordered_entries()[0 if step == queue_policy.Step.FIRST else -1]
+        return None
+
     def upcoming(self) -> list[QueueEntry]:
         index = self.anchor_index()
         if index is None:
             return self.ordered_entries()
-        return [
-            self.entry(entry_id)
-            for entry_id in self.order[index + 1:]
-            if self.entry(entry_id) is not None
-        ]
+        # Match entry()'s first occurrence without two linear scans per row.
+        by_id = {item.entry_id: item for item in reversed(self.entries)}
+        return [by_id[key] for key in self.order[index + 1:]
+                if key is not None and key in by_id]
 
     def as_dict(self) -> dict:
         entries = self.ordered_entries()
@@ -712,9 +726,9 @@ class PlaybackQueue:
         )
         with self._lock:
             items = list(entries)
+            self._state.order, self._state.unshuffled_order = plan(
+                self._state, Edit.REPLACE, ids=[item.entry_id for item in items])
             self._state.entries = items
-            self._state.order = [item.entry_id for item in items]
-            self._state.unshuffled_order = list(self._state.order)
             self._state.current_entry_id = None
             self._state.requested_entry_id = None
             self._state.active = False
@@ -779,13 +793,9 @@ class PlaybackQueue:
             index = len(self._state.order)
         else:
             index = max(0, min(int(position), len(self._state.order)))
+        self._state.order, self._state.unshuffled_order = plan(
+            self._state, Edit.INSERT, index=index, ids=[item.entry_id for item in entries])
         self._state.entries.extend(entries)
-        ids = [item.entry_id for item in entries]
-        self._state.order[index:index] = ids
-        if self._state.shuffle:
-            self._state.unshuffled_order.extend(ids)
-        else:
-            self._state.unshuffled_order[index:index] = ids
         if self._state.current_entry_id is None:
             # Adding to an empty queue does not start playback.
             self._state.completed = False
@@ -797,17 +807,10 @@ class PlaybackQueue:
             if entry is None:
                 raise QueueError("queue entry not found")
             was_current = self._state.current_entry_id == entry_id
-            removed_index = self._state.current_index()
+            self._state.order, self._state.unshuffled_order = plan(
+                self._state, Edit.REMOVE, target=entry_id)
             self._state.entries = [
-                item for item in self._state.entries
-                if item.entry_id != entry_id
-            ]
-            self._state.order = [
-                item for item in self._state.order if item != entry_id
-            ]
-            self._state.unshuffled_order = [
-                item for item in self._state.unshuffled_order
-                if item != entry_id
+                item for item in self._state.entries if item.entry_id != entry_id
             ]
             if was_current:
                 self._state.current_entry_id = None
@@ -832,16 +835,8 @@ class PlaybackQueue:
             if entry_id not in self._state.order:
                 raise QueueError("queue entry not found")
             new_index = max(0, min(int(new_index), len(self._state.order) - 1))
-            self._state.order.remove(entry_id)
-            self._state.order.insert(new_index, entry_id)
-            if entry_id in self._state.unshuffled_order:
-                self._state.unshuffled_order.remove(entry_id)
-                self._state.unshuffled_order.insert(
-                    min(new_index, len(self._state.unshuffled_order)),
-                    entry_id,
-                )
-            if not self._state.shuffle:
-                self._state.unshuffled_order = list(self._state.order)
+            self._state.order, self._state.unshuffled_order = plan(
+                self._state, Edit.MOVE, target=entry_id, index=new_index)
             self._state.message = "queue reordered"
             self._state.mode = "managed"
             self._state.base_mode = "managed"
@@ -853,18 +848,12 @@ class PlaybackQueue:
     def clear_upcoming(self) -> dict:
         with self._lock:
             index = self._state.current_index()
-            if index is None:
-                self._state.order = []
-                self._state.entries = []
-            else:
-                keep = self._state.order[:index + 1]
-                self._state.order = keep
-                keep_set = set(keep)
-                self._state.entries = [
-                    item for item in self._state.entries
-                    if item.entry_id in keep_set
-                ]
-            self._state.unshuffled_order = list(self._state.order)
+            self._state.order, self._state.unshuffled_order = plan(
+                self._state, Edit.KEEP, index=0 if index is None else index + 1)
+            keep = set(self._state.order)
+            self._state.entries = [
+                item for item in self._state.entries if item.entry_id in keep
+            ]
             self._state.requested_entry_id = None
             if not self._state.entries:
                 self._state.active = False
@@ -882,24 +871,12 @@ class PlaybackQueue:
             enabled = bool(enabled)
             if enabled == self._state.shuffle:
                 return self._state.as_dict()
-            if enabled:
-                self._state.unshuffled_order = list(self._state.order)
-                index = self._state.current_index()
-                if index is None:
-                    tail = list(self._state.order)
-                    self._shuffle(tail)
-                    self._state.order = tail
-                else:
-                    head = self._state.order[:index + 1]
-                    tail = self._state.order[index + 1:]
-                    self._shuffle(tail)
-                    self._state.order = head + tail
-                self._state.mode = "managed"
-                self._state.message = "shuffle on"
-            else:
-                self._state.order = list(self._state.unshuffled_order)
-                self._state.mode = self._state.base_mode
-                self._state.message = "shuffle off"
+            current = self._state.current_index()
+            self._state.order, self._state.unshuffled_order = plan(
+                self._state, Edit.SHUFFLE if enabled else Edit.RESTORE,
+                index=0 if current is None else current + 1, shuffle=self._shuffle)
+            self._state.mode = "managed" if enabled else self._state.base_mode
+            self._state.message = "shuffle on" if enabled else "shuffle off"
             self._state.shuffle = enabled
             self._touch()
             self._save()
@@ -1056,9 +1033,9 @@ class PlaybackQueue:
         target = entries[start_index]
         with self._lock:
             self._ensure_not_uncertain()
+            self._state.order, self._state.unshuffled_order = plan(
+                self._state, Edit.REPLACE, ids=[item.entry_id for item in entries])
             self._state.entries = entries
-            self._state.order = [item.entry_id for item in entries]
-            self._state.unshuffled_order = list(self._state.order)
             self._state.current_entry_id = None
             self._state.requested_entry_id = target.entry_id
             self._state.active = True
@@ -1132,14 +1109,11 @@ class PlaybackQueue:
     def next(self) -> dict:
         with self._lock:
             self._ensure_not_uncertain()
-            entry = self._state.next_entry()
+            entry = self._state.manual_entry(forward=True)
             if entry is None:
-                if self._state.repeat == "all" and self._state.entries:
-                    entry = self._state.ordered_entries()[0]
-                else:
-                    self._state.message = "end of queue"
-                    self._save()
-                    return self._state.as_dict()
+                self._state.message = "end of queue"
+                self._save()
+                return self._state.as_dict()
             self._state.requested_entry_id = entry.entry_id
             self._state.active = True
             self._state.completed = False
@@ -1155,14 +1129,11 @@ class PlaybackQueue:
     def previous(self) -> dict:
         with self._lock:
             self._ensure_not_uncertain()
-            entry = self._state.previous_entry()
+            entry = self._state.manual_entry(forward=False)
             if entry is None:
-                if self._state.repeat == "all" and self._state.entries:
-                    entry = self._state.ordered_entries()[-1]
-                else:
-                    self._state.message = "start of queue"
-                    self._save()
-                    return self._state.as_dict()
+                self._state.message = "start of queue"
+                self._save()
+                return self._state.as_dict()
             self._state.requested_entry_id = entry.entry_id
             self._state.active = True
             self._state.completed = False
@@ -1494,34 +1465,6 @@ class PlaybackQueue:
                     self._state.message = f"queue monitor error: {exc}"
                     self._save()
 
-    @staticmethod
-    def _is_natural_transition(previous_state, previous_progress,
-                               previous_duration, new_state, new_progress):
-        """Conservative natural-advance signal.
-
-        The observed natural transition includes a transitional state ``2``
-        and a track-identity change. A previous playing state whose progress
-        is within five seconds of the known duration is also accepted as
-        supporting evidence. Progress alone is never sufficient.
-        """
-        if not (
-            previous_state == 0
-            and previous_progress is not None
-            and previous_duration
-            and previous_duration > 0
-        ):
-            return False
-        tolerance = min(5000, max(1, previous_duration * 0.05))
-        if previous_progress < previous_duration - tolerance:
-            return False
-        # A transitional state or a progress reset is required in addition to
-        # the end-of-track evidence. Either signal alone is insufficient.
-        new_transitional = new_state == 2
-        new_progress_reset = (
-            new_progress is not None and new_progress <= 2000
-        )
-        return bool(new_transitional or new_progress_reset)
-
     def _update_device_snapshot(self, now) -> bool:
         changed = False
         state = getattr(now, "state", None)
@@ -1559,12 +1502,7 @@ class PlaybackQueue:
         state = getattr(now, "state", None)
         progress = getattr(now, "progress_ms", None)
         duration = getattr(now, "duration_ms", None) or current.duration_ms
-        if duration and duration > 0:
-            tolerance = min(5000, max(1, duration * 0.05))
-            near_end = progress is None or progress >= duration - tolerance
-        else:
-            near_end = progress is None
-        if state in (1, 2) and near_end:
+        if queue_policy.watch(state, progress, duration):
             if self._state.finish_watch_since is None:
                 self._state.finish_watch_since = self._monotonic()
             elif self._monotonic() - self._state.finish_watch_since >= 10.0:
@@ -1782,15 +1720,12 @@ class PlaybackQueue:
                 self._save()
                 return
             intended_next = self._state.next_entry()
-            natural_hint = self._is_natural_transition(
-                previous_state, previous_progress, previous_duration,
-                new_state, new_progress,
+            matched = None if intended_next is None else track_id == intended_next.device_track_id
+            decision = queue_policy.transition(
+                self._state.repeat, matched, previous_state, previous_progress,
+                previous_duration, new_state, new_progress,
             )
-            if (
-                self._state.repeat != "one"
-                and intended_next is not None
-                and track_id == intended_next.device_track_id
-            ):
+            if decision == queue_policy.Transition.ADVANCE:
                 # Native advancement to the intended next entry needs no write.
                 self._state.current_entry_id = intended_next.entry_id
                 self._state.requested_entry_id = None
@@ -1806,10 +1741,7 @@ class PlaybackQueue:
             self._state.active = False
             self._state.detached = True
             self._state.detach_reason = DETACH_DEVICE_MOVED
-            if (
-                intended_next is None
-                and self._state.repeat not in ("all", "one")
-            ):
+            if decision == queue_policy.Transition.FINISH:
                 self._state.completed = True
                 self._state.message = (
                     "queue finished; device playback is not owned because a "
@@ -1819,7 +1751,8 @@ class PlaybackQueue:
                 self._state.message = (
                     "ambiguous track change; queue relinquished ownership "
                     "without a corrective selection or pause"
-                    + (" (heuristic evidence only)" if natural_hint else "")
+                    + (" (heuristic evidence only)"
+                       if decision == queue_policy.Transition.DETACH_WITH_HINT else "")
                 )
             self._touch()
             self._save()

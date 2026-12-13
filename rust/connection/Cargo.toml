@@ -1,0 +1,8 @@
+[package]
+name = "sr11-connection"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+sr11-decoder = { path = "../decoder" }

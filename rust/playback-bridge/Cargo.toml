@@ -1,0 +1,13 @@
+[package]
+name = "sr11-playback-bridge"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+sr11-playback = { path = "../playback" }
+sr11-decoder = { path = "../decoder" }
+serde_json = { version = "1", features = ["float_roundtrip"] }

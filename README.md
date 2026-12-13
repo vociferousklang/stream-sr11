@@ -133,6 +133,8 @@ Keep Stream SR11 open and the Mac awake while listening: the application maintai
 
 ## Release history
 
+**0.3.0** speeds up library search and fixes stale results after a catalogue refresh. See the [release notes](docs/release-notes-0.3.0.md).
+
 **New in 0.2.4:** the Detached notice now appears when the SR11 leaves your queue, and clearer third-party notices: exact source links for every bundled part and fuller credits. See the [release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.4).
 
 **New in 0.2.3:** colour schemes now apply to the whole app. See the [release notes](https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.3).
@@ -173,7 +175,7 @@ See [Architecture](docs/architecture.md) for component responsibilities and the 
 
 ## Building from source
 
-Use an Apple silicon Mac with Xcode installed and opened at least once. From the repository root, fetch the bundled Python runtime and artwork dependencies (approximately 29 MB). Downloads are checked against pinned SHA-256 fingerprints; the Mac's own Python installation is not modified.
+Use an Apple silicon Mac with Xcode installed and opened at least once. The default build also needs Rust and Cargo with the `aarch64-apple-darwin` target. From the repository root, fetch the bundled Python runtime and artwork dependencies (approximately 29 MB). Downloads are checked against pinned SHA-256 fingerprints; the Mac's own Python installation is not modified.
 
 ```bash
 macos/fetch_python.sh
@@ -182,11 +184,13 @@ macos/build_app.sh
 
 The build script runs the Swift tests and creates `macos/build/Stream SR11.app`. It does not install or open the application. The resulting app is not notarised.
 
-To create a distributable disk image in `dist`:
+Global library search uses a local Rust helper. The build checks its architecture, signs it and runs a sample search before replacing the previous build. If the helper fails during use, Python handles the query and subsequent searches for that library session. Users of the built app need no Rust installation.
 
-```bash
-macos/make_installer.sh
-```
+To build with Python search only, run `STREAMSR11_RUST_SEARCH=0 bash macos/build_app.sh`. Both builds use the same catalogue. The standalone development backend still defaults to Python.
+
+If you extracted the source archive, initialise a local Git index in its folder with `git init` and `git add .` before preparing the release. No remote or commit is needed. The release checks use the index to identify source files.
+
+To prepare the installer and matching source archive from a clean Git checkout on Apple Silicon, run `bash Prepare-0.3.0.command`. This runs tests and verifies the mounted disk image before exporting it under `dist`.
 
 ## Development and testing
 

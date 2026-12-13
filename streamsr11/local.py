@@ -11,15 +11,16 @@ from .library import (
     BrowseContext, PageResult, PaginationDiagnostics, PaginationResult, Track,
     parse_album_row, parse_artist_row, parse_genre_row, parse_track_row,
 )
-from .protocol import Frame, FrameDecoder, IDENTIFY, OBSERVED_SR11_IDENTITY, ProtocolError
-from .playback import PlaybackState
+from .rust_decoder import new_decoder
+from .protocol import Frame, IDENTIFY, OBSERVED_SR11_IDENTITY, ProtocolError
+from .playback import progress_ms
+from .rust_playback import new_playback
 from .selection import (
     SELECTORS, SelectionEvidence, SelectionMismatchError, SelectionSource, SelectionTarget,
     SelectionTimings, _TARGET_TOKEN,
 )
 
 HEX4 = re.compile(rb'[0-9a-fA-F]{4}')
-HEX8 = re.compile(rb'[0-9a-fA-F]{8}')
 
 
 # macOS socket option numbers that Python 3.9 does not name.
@@ -90,12 +91,6 @@ def parse_status(payload):
     return result
 
 
-def progress_ms(payload):
-    if not HEX8.fullmatch(payload):
-        raise ProtocolError('Invalid progress payload')
-    return int(payload, 16)
-
-
 class LocalSession:
     """One TCP connection, one outstanding request; no automatic replay of writes."""
     def __init__(self, host, *, timeout=5.0, port=TCP_PORT):
@@ -105,7 +100,6 @@ class LocalSession:
         self.timeout = timeout
         self.port = port
         self.sock = None
-        self.decoder = FrameDecoder()
         self.pending = deque()
         # Complete album listing remembered for this connection only.
         self._album_listing = None
@@ -126,7 +120,8 @@ class LocalSession:
         # Optional read-side hook: observer(command, status, progress_ms) is
         # called for each decoded a202/a103 frame. It is unused by the CLI.
         self.frame_observer = None
-        self.playback = PlaybackState()
+        self.playback = new_playback()
+        self.decoder = new_decoder(self.playback)
 
     @property
     def control_uncertain(self):
@@ -155,8 +150,9 @@ class LocalSession:
         self.frames_sent = 0
         self.connection_seconds = None
         self.identity_seconds = None
-        self.playback = PlaybackState()
-        self.decoder = FrameDecoder()
+        self.playback.close()
+        self.playback = new_playback()
+        self.decoder = new_decoder(self.playback)
         self.pending.clear()
         self._album_listing = None
         connection_start = time.monotonic()
@@ -182,6 +178,7 @@ class LocalSession:
             raise
 
     def _reset_session_state(self):
+        self.playback.close()
         self.sock = None
         self.identified = False
         self.identity = None
@@ -311,15 +308,16 @@ class LocalSession:
 
     def _observe(self, frame):
         command = frame.command.lower()
+        change = (self.playback.take_change(frame)
+                  if command in ("a103", "a202") and self.playback.staged else None)
         if command == 'a202':
             status = parse_status(frame.payload)
-            self.playback.update_status(status)
+            self.playback.observe_status(frame.payload, status, change)
             observer = self.frame_observer
             if observer is not None:
                 observer('a202', status, None)
         elif command == 'a103':
-            value = progress_ms(frame.payload)
-            self.playback.update_progress(value)
+            value = self.playback.observe_progress(frame.payload, change)
             observer = self.frame_observer
             if observer is not None:
                 observer('a103', None, value)

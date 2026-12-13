@@ -23,11 +23,10 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urljoin, urlparse, urlunparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from . import PROJECT_URL
+from . import PROJECT_URL, __version__ as VERSION
 from .library_import import normalize_text
 
 
-VERSION = "0.2.4"
 def build_user_agent(contact: Optional[str] = None,
                      version: str = VERSION) -> str:
     """Build a provider User-Agent; the contact defaults to the project's page."""

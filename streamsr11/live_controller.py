@@ -10,6 +10,7 @@ import threading
 import time
 from typing import Callable, Optional
 
+from . import rust_connection
 from .connection import local_session_factory
 from .service import (
     Capabilities,
@@ -134,7 +135,7 @@ class LivePlaybackController:
     @staticmethod
     def _settle(closed_at: Optional[float]):
         if closed_at is not None:
-            left = closed_at + RECONNECT_SETTLE_SECONDS - time.monotonic()
+            left = rust_connection.settle(closed_at, time.monotonic(), RECONNECT_SETTLE_SECONDS)
             if left > 0:
                 time.sleep(left)
 
@@ -164,9 +165,8 @@ class LivePlaybackController:
                 with self._lock:
                     if self._service is lost:
                         self._service = None
-                time.sleep(RECONNECT_SETTLE_SECONDS)
-            else:
-                self._settle(closed_at)
+                closed_at = time.monotonic()
+            self._settle(closed_at)
             try:
                 config = self._config_factory()
             except Exception as exc:

@@ -83,9 +83,21 @@ def build_parser():
             "User-Agent (default: the project's page)"
         ),
     )
+    parser.add_argument("--rust-connection", action="store_true",
+                        help="use Rust connection recovery and session checks when built")
+    parser.add_argument("--rust-playback", action="store_true",
+                        help="use Rust LOCAL playback observations and queue policy when built")
+    parser.add_argument("--rust-decoder", action="store_true",
+                        help="use Rust framing for identity and LOCAL sessions when built")
+    parser.add_argument("--rust-search", action="store_true",
+                        help="use the local Rust library ranker when built")
     parser.add_argument(
         "--offline-only", action="store_true",
         help="disable live device contact for automated verification",
+    )
+    parser.add_argument(
+        "--dlna-shadow", action="store_true",
+        help="compare DLNA timing with the local Rust helper (development only)",
     )
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--token", help="fixed bearer token (default: random)")
@@ -94,6 +106,10 @@ def build_parser():
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+    from streamsr11 import rust_connection, rust_decoder, rust_playback
+    rust_connection.configure(args.rust_connection)
+    rust_decoder.configure(args.rust_decoder)
+    rust_playback.configure(args.rust_playback)
     # Everything written from here on is readable only by this user.
     os.umask(0o077)
     folder = DeviceFolder.for_device(
@@ -108,12 +124,14 @@ def main(argv=None):
     except SongDetailsError as exc:
         # Everything else keeps working without the saved details.
         print(json.dumps({"warning": str(exc)}), file=sys.stderr, flush=True)
+    from streamsr11.rust_search import bundled
     library = CachedLibrary(
         folder.catalogue,
         profile_key=args.device_id,
         artwork_db_path=artwork_db,
         artwork_dir=artwork_dir,
         song_details=song_details,
+        rust_search=args.rust_search or bundled(),
     )
     offline_only = bool(
         args.offline_only
@@ -206,6 +224,13 @@ def main(argv=None):
             library=library, store=user_store, recorder=recorder,
         )
     dlna = None if offline_only else DlnaBrowser()
+    shadow = None
+    if args.dlna_shadow and dlna is not None:
+        try:
+            from streamsr11.dlna_shadow import DlnaShadow
+            shadow = DlnaShadow()
+        except Exception:
+            print(json.dumps({"warning": "DLNA shadow unavailable"}), file=sys.stderr, flush=True)
     api = LocalHTTPAPI(
         service=controller,
         config=HTTPAPIConfig(
@@ -221,7 +246,7 @@ def main(argv=None):
         scanner=None if offline_only else scanner,
         finder=None if offline_only else DeviceFinder(),
         dlna=dlna,
-        dlna_player=None if dlna is None else DlnaPlayer(dlna),
+        dlna_player=None if dlna is None else DlnaPlayer(dlna, shadow=shadow),
     )
     stop = threading.Event()
 
@@ -245,6 +270,8 @@ def main(argv=None):
             json.dumps({"error": f"{type(exc).__name__}: {exc}"}),
             file=sys.stderr, flush=True,
         )
+        if shadow is not None:
+            shadow.close()
         library.close()
         return 1
     print(json.dumps({
@@ -282,6 +309,8 @@ def main(argv=None):
         else:
             if scan_stopped:
                 library.close()
+        if shadow is not None:
+            print(json.dumps({"dlna_shadow": shadow.close()}), file=sys.stderr, flush=True)
     return exit_code
 
 

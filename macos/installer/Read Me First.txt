@@ -9,22 +9,18 @@ same home network with its music drive plugged in.
 
 INSTALL
 
-1. Drag "Stream SR11" onto the Applications folder in this window.
-2. Open Applications and double-click "Stream SR11".
-3. Your Mac says Apple could not check this app. That is expected: checking
-   needs a paid Apple membership, which this free project does not have.
-   Click Done. Do NOT click Move to Bin.
-4. Open System Settings > Privacy & Security and scroll down to Security.
-   Next to the message about Stream SR11, click Open Anyway, then
-   confirm with your password. The button is there for about an hour after
-   step 3. If it has gone, do step 2 again.
-5. Stream SR11 opens. If your Mac asks about devices on your local network,
-   click Allow. Without it, Stream SR11 cannot reach the SR11.
+1. Quit any running copy of Stream SR11. Keep a backup of your current
+   copy until you have tried the new version.
+2. Check the disk image came from your own build or the project's release page.
+   Verify the accompanying SHA-256 checksum before installing.
+3. To install, drag Stream SR11 into Applications and open it from there.
+   This build is signed locally and has not been notarised by Apple.
+   If macOS blocks it, confirm its origin before deciding whether to open it.
+4. Allow local network access if prompted so the app can reach the SR11.
+5. Eject the disk image when you have finished.
 
-Only do this for a copy you downloaded from the project's own page:
+Project page
 https://github.com/vociferousklang/stream-sr11
-
-You can now eject this window's disk and delete the downloaded file.
 
 
 FIRST USE

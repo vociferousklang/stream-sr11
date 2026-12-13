@@ -390,9 +390,10 @@ class QueueTests(unittest.TestCase):
         self.assertTrue(state["detached"])
         self.assertEqual(len(self.controller.calls), calls)
 
-    def test_repeat_one_reselects_current(self):
+    def test_repeat_one_unrelated_track_does_not_reselect(self):
         self.queue.play_album(self.album_a)
         self.queue.set_repeat("one")
+        calls = len(self.controller.calls)
         self.controller.current = self.tracks_b[0]["device_track_id"]
         self.queue._was_connected = True
         self.queue._state.last_device_track_id = (
@@ -400,10 +401,8 @@ class QueueTests(unittest.TestCase):
         )
         self.queue._poll()
         self.assertEqual(self.queue.snapshot()["current"]["title"], "A1")
-        self.assertEqual(
-            self.controller.calls[-1].expected_id,
-            self.tracks_a[0]["device_track_id"],
-        )
+        self.assertEqual(len(self.controller.calls), calls)
+        self.assertTrue(self.queue.snapshot()["detached"])
 
     def test_repeat_one_relinquishes_on_track_change(self):
         self.queue.play_album(self.album_a)

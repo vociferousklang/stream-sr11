@@ -155,6 +155,14 @@ class AttachedObservationSession:
         """Request cancellation; the passive loop checks this without requests."""
         self._cancel.set()
 
+    def _disconnect_observations(self):
+        # A delayed close must not invalidate a replacement reader's evidence.
+        now = self.clock()
+        if self.observation.generation == self._generation:
+            self.observation.mark_disconnected(now=now)
+        if self.sequence.snapshot().generation == self._generation:
+            self.sequence.mark_disconnected(now=now)
+
     def close(self):
         """Release the socket and attached ownership; never send a command."""
         with self._lock:
@@ -163,8 +171,7 @@ class AttachedObservationSession:
             self._closed = True
             self._cancel.set()
             try:
-                self.observation.mark_disconnected(now=self.clock())
-                self.sequence.mark_disconnected(now=self.clock())
+                self._disconnect_observations()
             finally:
                 self._finished_at = self.clock()
                 token = self._token
@@ -268,6 +275,8 @@ class AttachedObservationSession:
         return self._report()
 
     def _handle_event(self, event, on_event=None):
+        if not self.supervisor.is_current_generation(self._generation):
+            return
         now = self.clock()
         command = event.get('command')
         if command == 'a202':
@@ -293,7 +302,7 @@ class AttachedObservationSession:
             if not ok:
                 self._stale_progress_frames += 1
         try:
-            self.supervisor.note_activity(now=now)
+            self.supervisor.note_activity(now=now, generation=self._generation)
         except Exception:
             pass
         snapshot = self.observation.snapshot(now=now)
@@ -369,12 +378,11 @@ class AttachedObservationSession:
             self._cancelled = is_cancelled()
             # Report the loss. A dead or unreadable connection must not keep
             # looking connected with the last song still showing as current.
-            self.supervisor.mark_lost(
-                classify_connection_error(exc), owner=self._token,
-            )
-            now = self.clock()
-            self.observation.mark_disconnected(now=now)
-            self.sequence.mark_disconnected(now=now)
+            if self.supervisor.is_current_generation(self._generation):
+                self.supervisor.mark_lost(
+                    classify_connection_error(exc), owner=self._token, generation=self._generation,
+                )
+                self._disconnect_observations()
 
     def _report(self) -> AttachedObservationReport:
         finished = self._finished_at

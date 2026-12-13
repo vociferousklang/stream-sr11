@@ -5,6 +5,7 @@ offline.  This module never opens a device socket, starts a playback session or
 writes to either store.  Album identity and artwork association are delegated to
 the existing :mod:`streamsr11.library_query` and :mod:`streamsr11.artwork` code.
 """
+import logging
 from pathlib import Path
 import threading
 from typing import Optional
@@ -47,7 +48,8 @@ class CachedLibrary:
     """Read-only view over one catalogue generation and its artwork store."""
 
     def __init__(self, catalogue_path, *, profile_key: str = "sr11",
-                 artwork_db_path=None, artwork_dir=None, song_details=None):
+                 artwork_db_path=None, artwork_dir=None, song_details=None,
+                 rust_search=False):
         self.catalogue_path = Path(catalogue_path).expanduser()
         self.profile_key = profile_key
         self.artwork_db_path = (
@@ -74,6 +76,8 @@ class CachedLibrary:
         self._albums = None
         self._artists = None
         self._genres = None
+        self._rust_search = rust_search
+        self._ranker = None
         self._search_index = None
         self._name_index = None
         self._album_groups = None
@@ -129,8 +133,31 @@ class CachedLibrary:
         self._store = None
         self._query = None
 
+    def _clear_search(self):
+        if self._ranker is not None:
+            self._ranker.close()
+            self._ranker = None
+        self._search_index = None
+
+    def _clear_generation_caches(self):
+        """Drop all derived data together, including before a later reload."""
+        self._albums = None
+        self._artists = None
+        self._genres = None
+        self._clear_search()
+        self._name_index = None
+        self._album_groups = None
+        self._album_display = None
+        self._artist_display = None
+        self._genre_display = None
+        self._identity_cache.clear()
+        self._artwork_cache.clear()
+        self._coverage_cache = None
+
     def close(self):
         with self._lock:
+            self._clear_generation_caches()
+            self._stats = None
             if self._artwork is not None:
                 try:
                     self._artwork.close()
@@ -164,18 +191,7 @@ class CachedLibrary:
         current = self._query.current_generation_id()
         if self._stats is None or current != self._stats.generation_id:
             self._stats = self._query.stats()
-            self._albums = None
-            self._artists = None
-            self._genres = None
-            self._search_index = None
-            self._name_index = None
-            self._album_groups = None
-            self._album_display = None
-            self._artist_display = None
-            self._genre_display = None
-            self._identity_cache.clear()
-            self._artwork_cache.clear()
-            self._coverage_cache = None
+            self._clear_generation_caches()
 
     def _check_generation(self, expected):
         if expected is None:
@@ -1074,6 +1090,18 @@ class CachedLibrary:
                 "offset": page.offset,
             }
 
+    def _search_tracks(self):
+        """Use the same stable order for native search and the reference path."""
+        return self._store.connection.execute(
+            """
+            SELECT id, album_id, title_exact, artist_exact,
+                   album_artist_exact, album_exact
+            FROM tracks WHERE generation_id = ?
+            ORDER BY COALESCE(all_songs_position, 9223372036854775807), id
+            """,
+            (self._generation_id(),),
+        )
+
     def _build_search_index(self):
         """Folded names for the current generation, built once and reused."""
         if self._search_index is not None:
@@ -1085,15 +1113,7 @@ class CachedLibrary:
                 folded[value] = FoldedText.of(value)
             return folded[value]
 
-        rows = self._store.connection.execute(
-            """
-            SELECT id, album_id, title_exact, artist_exact,
-                   album_artist_exact, album_exact
-            FROM tracks WHERE generation_id = ?
-            ORDER BY COALESCE(all_songs_position, 9223372036854775807), id
-            """,
-            (self._generation_id(),),
-        ).fetchall()
+        rows = self._search_tracks()
         tracks = []
         album_artists = {}
         for row in rows:
@@ -1162,13 +1182,37 @@ class CachedLibrary:
         with self._lock:
             self._ensure_generation()
             generation = self._stats.generation_id
-            index = self._build_search_index()
             parsed = SearchQuery(query)
+            window = slice(offset, offset + limit)
+            native = None
+            if self._rust_search:
+                from .rust_search import Ranker
+                try:
+                    if self._ranker is None:
+                        self._ranker = Ranker(
+                            self._all_albums(), self._all_artists(), self._all_genres(),
+                            self._album_display_map(), self._search_tracks(),
+                        )
+                    native = self._ranker.search(parsed, scope, offset, limit)
+                except (OSError, ValueError):
+                    # Discard the whole reply. Never combine pages from different engines.
+                    if self._ranker is not None:
+                        self._ranker.close()
+                        self._ranker = None
+                    self._rust_search = False
+                    logging.getLogger(__name__).warning(
+                        "Rust search unavailable. Using Python for this library session."
+                    )
+
+            if native is None:
+                index = self._build_search_index()
 
             def ranked(kind, rank):
                 """Matches best first, then by name, then library order."""
+                if native is not None:
+                    return native[kind]
                 if scope not in ("all", kind):
-                    return []
+                    return 0, []
                 found = []
                 for position, entry in enumerate(index[kind]):
                     value = rank(entry)
@@ -1177,33 +1221,32 @@ class CachedLibrary:
                             value, entry[1].without_article, position, entry[0],
                         ))
                 found.sort(key=lambda item: item[:3])
-                return [item[3] for item in found]
+                return len(found), [item[3] for item in found[window]]
 
-            albums = ranked(
+            albums_total, albums = ranked(
                 "albums", lambda entry: self._album_rank(parsed, *entry[1:]),
             )
-            artists = ranked("artists", lambda entry: parsed.rank(entry[1]))
-            genres = ranked("genres", lambda entry: parsed.rank(entry[1]))
-            tracks = ranked(
+            artists_total, artists = ranked("artists", lambda entry: parsed.rank(entry[1]))
+            genres_total, genres = ranked("genres", lambda entry: parsed.rank(entry[1]))
+            tracks_total, tracks = ranked(
                 "tracks", lambda entry: parsed.rank(entry[1], entry[2]),
             )
-            window = slice(offset, offset + limit)
             result = {
                 "query": query,
-                "albums": [self._album_summary(item) for item in albums[window]],
+                "albums": [self._album_summary(item) for item in albums],
                 "artists": [
-                    self._artist_summary(item) for item in artists[window]
+                    self._artist_summary(item) for item in artists
                 ],
-                "genres": [self._genre_summary(item) for item in genres[window]],
+                "genres": [self._genre_summary(item) for item in genres],
                 "tracks": [
                     self._track_summary(item)
-                    for item in self._query.tracks_by_ids(tracks[window])
+                    for item in self._query.tracks_by_ids(tracks)
                 ],
                 "totals": {
-                    "albums": len(albums),
-                    "artists": len(artists),
-                    "genres": len(genres),
-                    "tracks": len(tracks),
+                    "albums": albums_total,
+                    "artists": artists_total,
+                    "genres": genres_total,
+                    "tracks": tracks_total,
                 },
             }
             self._check_generation(generation)

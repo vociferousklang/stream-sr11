@@ -1,0 +1,13 @@
+[
+  {"name":"empty stream","chunks":[],"outputs":[]},
+  {"name":"split identity","chunks":["30353939","303030633030","3030"],"outputs":[[],[],[["0599","30303030"]]]},
+  {"name":"coalesced","chunks":["303539393030306330303030613539393030306330333031"],"outputs":[[["0599","30303030"],["a599","30333031"]]]},
+  {"name":"unicode split inside code point","chunks":["3034313330303062e9","9fb3"],"outputs":[[],[["0413","e99fb3"]]]},
+  {"name":"uppercase and binary payload","chunks":["414243443030304100ff"],"outputs":[[["ABCD","00ff"]]]},
+  {"name":"invalid command","chunks":["7a39393930303038"],"outputs":["error"]},
+  {"name":"short length","chunks":["3035393930303037"],"outputs":["error"]},
+  {"name":"nonhex length","chunks":["3035393930303078"],"outputs":["error"]},
+  {"name":"incomplete header","chunks":["30353939"],"outputs":[[]],"truncated":true},
+  {"name":"incomplete payload","chunks":["30353939303030633030"],"outputs":[[]],"truncated":true},
+  {"name":"valid then malformed in one call","chunks":["3035393930303063303030307a39393930303038"],"outputs":["error"]}
+]

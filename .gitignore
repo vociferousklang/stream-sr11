@@ -16,6 +16,7 @@ dist/
 *.artwork/
 *journal*.json
 *.lock
+!rust/*/Cargo.lock
 private*/
 Devices/
 
@@ -48,3 +49,6 @@ firmware/
 
 # Downloaded Python that goes inside the app (macos/fetch_python.sh)
 macos/vendor/
+
+# Local read-only validation results
+/Validation-reports/
