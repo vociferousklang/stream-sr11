@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.3 — Release candidate
+
+- Restart a library scan once after a dropped connection or read timeout. Allow cancellation while reconnecting.
+- Wait for fresh track information after reconnecting before updating the queue. Exclude time offline when checking whether the final song has finished.
+- Ignore late playback, queue and storage responses from a previous connection in the Mac app.
+
+See the [release notes](docs/release-notes-0.3.3.md).
+
 ## 0.3.2 — 2026-12-13
 
 - Record search fallback reasons while keeping search terms out of logs.
