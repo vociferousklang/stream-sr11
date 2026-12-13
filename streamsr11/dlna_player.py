@@ -154,9 +154,13 @@ class DlnaPlayer:
             return {"revision": self._revision,
                     "entries": [entry.public() for entry in self._queue]}
 
-    def play(self, server_id, object_id, position=None) -> dict:
-        """Replace the queue by a list's songs and play from ``position``."""
-        songs, first = self._songs(server_id, object_id, position)
+    def play(self, server_id, object_id, position=None, *, song_id=None) -> dict:
+        """Replace the queue by a list's songs and play from ``position``.
+
+        ``song_id``, the server's own id for a song, finds it even when the
+        list has changed since; ``position`` is then used only if it is gone.
+        """
+        songs, first = self._songs(server_id, object_id, position, song_id)
         with self._lock:
             self._find()
             self._queue = self._entries(songs)
@@ -164,10 +168,11 @@ class DlnaPlayer:
             self._start(first)
         return self._status
 
-    def add(self, server_id, object_id, position=None, *, upcoming=False) -> dict:
+    def add(self, server_id, object_id, position=None, *, upcoming=False,
+            song_id=None) -> dict:
         """Add one song, or a whole list, at the end or right after this song."""
-        songs, first = self._songs(server_id, object_id, position)
-        if position is not None:
+        songs, first = self._songs(server_id, object_id, position, song_id)
+        if position is not None or song_id is not None:
             songs = [songs[first]]
         with self._lock:
             if len(self._queue) + len(songs) > MAX_QUEUE:
@@ -269,12 +274,23 @@ class DlnaPlayer:
 
     # --- the queue -----------------------------------------------------------
 
-    def _songs(self, server_id, object_id, position):
+    def _songs(self, server_id, object_id, position, song_id=None):
         # A list can be far longer than a queue: then begin with the chosen song.
-        start = 0 if position is None or position < MAX_QUEUE else position
+        start = (0 if song_id is not None or position is None
+                 or position < MAX_QUEUE else position)
         songs = self._browser.songs(server_id, object_id, start, MAX_QUEUE)
         if not songs:
             raise PlayerError("There are no songs to play in this list.")
+        # Where each song came from, so that the app can keep it as a favourite.
+        songs = [dict(song, server=server_id, list=object_id) for song in songs]
+        if song_id is not None:
+            for place, song in enumerate(songs):
+                if song["id"] == song_id:
+                    return songs, place
+            if position is None:
+                raise DlnaNotFound(
+                    "This song is no longer on the server, or the server has "
+                    "renamed it. Open its list again.")
         if position is None:
             return songs, 0
         for place, song in enumerate(songs):

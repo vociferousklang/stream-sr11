@@ -7,18 +7,23 @@ import StreamSR11Core
 /// materials so it matches other menu bar panels.
 struct MenuBarContent: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var player: DlnaPlayerModel
     @Environment(\.openWindow) private var openWindow
     @Environment(\.schemePalette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             connectionRow
-            trackRow
-            MiniTransport(glass: false)
-                .frame(maxWidth: .infinity)
-            if let status = model.listeningStatus, let message = status.promptMessage {
-                StatusPromptCard(status: status, message: message) { action in
-                    perform(action)
+            if player.isShown(connectedToSR11: model.connectionState.isConnected) {
+                DlnaMenuBarTrack()
+            } else {
+                trackRow
+                MiniTransport(glass: false)
+                    .frame(maxWidth: .infinity)
+                if let status = model.listeningStatus, let message = status.promptMessage {
+                    StatusPromptCard(status: status, message: message) { action in
+                        perform(action)
+                    }
                 }
             }
             Divider()

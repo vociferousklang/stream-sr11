@@ -20,8 +20,13 @@ from typing import Callable, Optional
 import unicodedata
 
 
+# DLNA favourites live in a table of their own that older versions ignore,
+# so adding it leaves the version, and the favourites before it, as they were.
 SCHEMA_VERSION = 1
 KINDS = ("album", "artist", "track")
+DLNA_KINDS = ("album", "track")
+# Names chosen by a DLNA server can be long paths.
+DLNA_TEXT_LIMIT = 8192
 
 # A song counts as played after this much listening, or half of a short song.
 LISTEN_MS = 30_000
@@ -77,6 +82,53 @@ class Play:
         return entry_key("track", self.title, self.artist, self.album)
 
 
+@dataclass(frozen=True)
+class DlnaFavourite:
+    """A song or album on a DLNA server.
+
+    ``list_id`` is the list a song was hearted in, which is played from it;
+    for an album it is the album itself.
+    """
+
+    kind: str
+    server_id: str
+    object_id: str
+    list_id: str
+    server_name: str
+    title: str
+    artist: Optional[str] = None
+    album: Optional[str] = None
+    duration_ms: Optional[int] = None
+    created_at: Optional[str] = None
+
+    def __post_init__(self):
+        if self.kind not in DLNA_KINDS:
+            raise ValueError("kind must be 'album' or 'track'")
+        for name in ("server_id", "object_id", "list_id", "server_name",
+                     "title"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value:
+                raise ValueError(f"{name} is invalid")
+        for name in ("server_id", "object_id", "list_id", "server_name",
+                     "title", "artist", "album"):
+            value = getattr(self, name)
+            if value is not None and (not isinstance(value, str)
+                                      or len(value) > DLNA_TEXT_LIMIT):
+                raise ValueError(f"{name} is invalid")
+        if self.duration_ms is not None and (
+                type(self.duration_ms) is not int or self.duration_ms < 0):
+            raise ValueError("duration_ms is invalid")
+
+    def public(self) -> dict:
+        return {
+            "kind": self.kind, "server": self.server_id,
+            "id": self.object_id, "list": self.list_id,
+            "server_name": self.server_name, "title": self.title,
+            "artist": self.artist, "album": self.album,
+            "duration_ms": self.duration_ms, "created_at": self.created_at,
+        }
+
+
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -128,6 +180,19 @@ class UserLibraryStore:
                         title TEXT NOT NULL,
                         artist TEXT,
                         album TEXT
+                    );
+                    CREATE TABLE IF NOT EXISTS dlna_favourites (
+                        kind TEXT NOT NULL CHECK(kind IN ('album','track')),
+                        server_id TEXT NOT NULL,
+                        object_id TEXT NOT NULL,
+                        list_id TEXT NOT NULL,
+                        server_name TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        artist TEXT,
+                        album TEXT,
+                        duration_ms INTEGER,
+                        created_at TEXT NOT NULL,
+                        PRIMARY KEY(kind, server_id, object_id)
                     );
                     PRAGMA user_version = {SCHEMA_VERSION};
                     COMMIT;
@@ -196,6 +261,51 @@ class UserLibraryStore:
             )
             for row in self._execute(
                 "SELECT * FROM favourites ORDER BY created_at DESC, rowid DESC"
+            )
+        ]
+
+    # --- DLNA favourites ------------------------------------------------
+    #
+    # A server names each song and list itself and keeps those names while
+    # its own index is unchanged, so a DLNA favourite is the server's id and
+    # the song's or list's id there.  It never matches a song on the SR11's
+    # drive, whose favourites are kept by name in the table above.
+
+    def set_dlna_favourite(self, favourite: "DlnaFavourite", *,
+                           saved: bool = True) -> None:
+        if saved:
+            self._execute(
+                """
+                INSERT INTO dlna_favourites(
+                    kind, server_id, object_id, list_id, server_name, title,
+                    artist, album, duration_ms, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(kind, server_id, object_id) DO NOTHING
+                """,
+                (favourite.kind, favourite.server_id, favourite.object_id,
+                 favourite.list_id, favourite.server_name, favourite.title,
+                 favourite.artist, favourite.album, favourite.duration_ms,
+                 self._clock()),
+            )
+        else:
+            self._execute(
+                "DELETE FROM dlna_favourites "
+                "WHERE kind = ? AND server_id = ? AND object_id = ?",
+                (favourite.kind, favourite.server_id, favourite.object_id),
+            )
+
+    def dlna_favourites(self) -> list:
+        """Newest first."""
+        return [
+            DlnaFavourite(
+                row["kind"], row["server_id"], row["object_id"],
+                row["list_id"], row["server_name"], row["title"],
+                row["artist"], row["album"], row["duration_ms"],
+                row["created_at"],
+            )
+            for row in self._execute(
+                "SELECT * FROM dlna_favourites "
+                "ORDER BY created_at DESC, rowid DESC"
             )
         ]
 
@@ -338,9 +448,11 @@ class UserLibrary:
 
     def favourites(self) -> dict:
         entries = self.store.favourites()
+        # Without any, the catalogue is not needed: someone who only plays
+        # from DLNA servers may have none.
         found = self.library.resolve_names(
             [(entry.kind, entry.key) for entry in entries],
-        )
+        ) if entries else {}
         groups = {kind: [] for kind in KINDS}
         ids = {kind: [] for kind in KINDS}
         missing = []
@@ -363,7 +475,20 @@ class UserLibrary:
             "artist_ids": ids["artist"],
             "track_ids": ids["track"],
             "missing": missing,
+            "dlna": self._dlna_favourites(),
         }
+
+    def _dlna_favourites(self) -> dict:
+        """Kept as saved: servers are only asked when one is opened."""
+        groups = {"album": [], "track": []}
+        for entry in self.store.dlna_favourites():
+            groups[entry.kind].append(entry.public())
+        return {"albums": groups["album"], "tracks": groups["track"]}
+
+    def set_dlna_favourite(self, favourite: DlnaFavourite,
+                           saved: bool) -> dict:
+        self.store.set_dlna_favourite(favourite, saved=saved)
+        return self.favourites()
 
     def set_favourite(self, kind: str, item_id: int, favourite: bool) -> dict:
         name, artist, album = self.library.favourite_names(kind, item_id)

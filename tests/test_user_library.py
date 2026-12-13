@@ -12,6 +12,7 @@ from streamsr11.genre_groups import UNKNOWN, combined_groups, genre_groups
 from streamsr11.http_api import HTTPAPIConfig, LocalHTTPAPI
 from streamsr11.library_engine import MusicLibrary
 from streamsr11.user_library import (
+    DlnaFavourite,
     PlayRecorder,
     UserLibrary,
     UserLibraryError,
@@ -162,6 +163,95 @@ class FavouriteTests(_Case):
             self.assertEqual(path.read_bytes(), before)
 
 
+def _dlna_song(**changes):
+    fields = dict(
+        kind="track", server_id="uuid:server-1", object_id="64$1$2",
+        list_id="64$1", server_name="Shelf NAS", title="Mira",
+        artist="Bob", album="Mira", duration_ms=185_000,
+    )
+    fields.update(changes)
+    return DlnaFavourite(**fields)
+
+
+class DlnaFavouriteTests(_Case):
+    def test_add_and_remove_songs_and_albums(self):
+        self.user.set_dlna_favourite(_dlna_song(), True)
+        self.user.set_dlna_favourite(_dlna_song(), True)  # twice is harmless
+        album = _dlna_song(kind="album", object_id="64$1", title="Mira",
+                           album=None, duration_ms=None)
+        value = self.user.set_dlna_favourite(album, True)
+        self.assertEqual(
+            [item["id"] for item in value["dlna"]["tracks"]], ["64$1$2"],
+        )
+        self.assertEqual(value["dlna"]["tracks"][0]["list"], "64$1")
+        self.assertEqual(value["dlna"]["tracks"][0]["server_name"], "Shelf NAS")
+        self.assertEqual(
+            [item["id"] for item in value["dlna"]["albums"]], ["64$1"],
+        )
+        value = self.user.set_dlna_favourite(_dlna_song(), False)
+        self.assertEqual(value["dlna"]["tracks"], [])
+        self.assertEqual(len(value["dlna"]["albums"]), 1)
+
+    def test_same_song_on_two_servers_is_two_favourites(self):
+        self.user.set_dlna_favourite(_dlna_song(), True)
+        value = self.user.set_dlna_favourite(
+            _dlna_song(server_id="uuid:server-2"), True,
+        )
+        self.assertEqual(len(value["dlna"]["tracks"]), 2)
+
+    def test_kept_apart_from_drive_favourites(self):
+        # A DLNA song named like a song on the SR11's drive hearts only itself.
+        value = self.user.set_dlna_favourite(_dlna_song(), True)
+        self.assertEqual(value["track_ids"], [])
+        self.assertEqual(value["tracks"], [])
+        album = self.album_id("Mira")
+        value = self.user.set_favourite("album", album, True)
+        self.assertEqual(value["album_ids"], [album])
+        self.assertEqual(value["dlna"]["albums"], [])
+        value = self.user.set_dlna_favourite(_dlna_song(), False)
+        self.assertEqual(value["album_ids"], [album])
+
+    def test_invalid_entries_are_refused(self):
+        for changes in ({"kind": "artist"}, {"server_id": ""},
+                        {"title": None}, {"duration_ms": -1},
+                        {"object_id": "x" * 9000}):
+            with self.assertRaises(ValueError, msg=changes):
+                _dlna_song(**changes)
+
+    def test_existing_favourites_file_gains_the_table_untouched(self):
+        # A file saved by 0.3.4, before DLNA favourites.
+        path = self.directory / "old.sqlite"
+        connection = sqlite3.connect(path)
+        connection.executescript("""
+            CREATE TABLE favourites (
+                kind TEXT NOT NULL CHECK(kind IN ('album','artist','track')),
+                name_key TEXT NOT NULL, name TEXT NOT NULL, artist TEXT,
+                album TEXT, created_at TEXT NOT NULL,
+                PRIMARY KEY(kind, name_key));
+            CREATE TABLE plays (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, played_at TEXT NOT NULL,
+                title TEXT NOT NULL, artist TEXT, album TEXT);
+            INSERT INTO favourites VALUES
+                ('album', '["mira", "bob"]', 'Mira', 'Bob', NULL,
+                 '2026-12-01T10:00:00+00:00');
+            INSERT INTO plays(played_at, title, artist, album) VALUES
+                ('2026-12-01T10:00:00+00:00', 'Mira', 'Bob', 'Mira');
+            PRAGMA user_version = 1;
+        """)
+        connection.close()
+        store = UserLibraryStore(path).open()
+        self.addCleanup(store.close)
+        self.assertEqual([f.name for f in store.favourites()], ["Mira"])
+        self.assertEqual(store.play_count(), 1)
+        store.set_dlna_favourite(_dlna_song())
+        self.assertEqual(len(store.dlna_favourites()), 1)
+        version = store._execute("PRAGMA user_version")[0][0]
+        # Unchanged, so that an older Stream SR11 can still open the file.
+        self.assertEqual(version, 1)
+        user = UserLibrary(library=self.cached, store=store)
+        self.assertEqual(user.favourites()["album_ids"], [self.album_id("Mira")])
+
+
 class HistoryTests(_Case):
     def setUp(self):
         super().setUp()
@@ -297,6 +387,25 @@ class UserAPITests(_Case):
             ({"kind": "track", "id": 9999, "favourite": True}, 404),
         ):
             self.assertEqual(self.request(port, path, body)[0], expected, body)
+        dlna = {
+            "kind": "track", "server": "uuid:server-1", "id": "64$1$2",
+            "list": "64$1", "server_name": "Shelf NAS", "title": "Mira",
+            "artist": "Bob", "duration_ms": 185000, "favourite": True,
+        }
+        status, value = self.request(port, path + "/dlna", dlna)
+        self.assertEqual(status, 200)
+        self.assertEqual(value["dlna"]["tracks"][0]["id"], "64$1$2")
+        self.assertEqual(value["album_ids"], [album])
+        for changes in ({"favourite": None}, {"kind": "genre"},
+                        {"server": ""}, {"list": None}, {"artist": ""},
+                        {"duration_ms": "long"}):
+            body = dict(dlna, **changes)
+            self.assertEqual(
+                self.request(port, path + "/dlna", body)[0], 422, changes,
+            )
+        status, value = self.request(port, path + "/dlna",
+                                     dict(dlna, favourite=False))
+        self.assertEqual(value["dlna"]["tracks"], [])
         self.store.add_play("Mira", "Bob", "Mira")
         status, value = self.request(port, "/v1/local/user/history?limit=5")
         self.assertEqual((status, value["total"]), (200, 1))

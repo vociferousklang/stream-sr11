@@ -45,8 +45,9 @@ Developed independently of FiiO. See [Independence and trademarks](#independence
 | Playback controls | Yes | Yes |
 | Listening queue | Yes | Yes |
 | Unified library search | Yes | No |
-| Favourites and listening history | Yes | No |
-| Mini player | Yes | No |
+| Favourites | Yes | Yes |
+| Listening history | Yes | No |
+| Mini player and menu bar | Yes | Yes |
 | Offline library browsing | Yes | No |
 
 DLNA has been tested with MiniDLNA and FLAC files on one SR11. See [known limitations](#known-limitations) for compatibility and playback details.
@@ -146,7 +147,8 @@ Keep Stream SR11 open and your Mac awake so the DLNA queue can advance. Return t
 - Keep the app open and the Mac awake for queue advancement. After quitting, playback ends with the current or following track.
 - Track changes while paused may briefly resume the previous track before switching; the SR11 accepts a new track while playing or fully stopped.
 - There is a short pause between tracks; gapless playback is not supported.
-- The mini player, favourites and listening history are currently limited to local-library playback.
+- Listening history is limited to local-library playback.
+- DLNA favourites are kept by the server's own song and album IDs, with their names as a fallback. If the server rebuilds its index, open the album again and heart the song again. The Favourites page shows generated covers for DLNA favourites; the real cover appears when the album is opened.
 - If the SR11 stops responding, power-cycle the device.
 
 ## What’s new

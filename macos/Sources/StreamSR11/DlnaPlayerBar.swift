@@ -16,7 +16,7 @@ struct PlaybackBar: View {
             if player.isActive || player.problem != nil || player.isBusy {
                 DlnaPlayerBar()
             }
-        } else if player.isActive, !model.connectionState.isConnected {
+        } else if player.isInUse || (player.isActive && !model.connectionState.isConnected) {
             DlnaPlayerBar()
         } else {
             NowPlayingBar()
@@ -25,12 +25,17 @@ struct PlaybackBar: View {
 }
 
 struct DlnaPlayerBar: View {
+    @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var player: DlnaPlayerModel
     @State private var showsQueue = false
     /// Where the pointer holds the slider.
     @State private var dragMs: Double?
 
     private var song: DlnaSong? { player.status?.current?.song }
+
+    private var currentFavourite: DlnaFavourite? {
+        song.flatMap { model.dlnaFavourite(for: $0) }
+    }
 
     var body: some View {
         HStack(spacing: 14) {
@@ -39,6 +44,9 @@ struct DlnaPlayerBar: View {
             details
             Spacer(minLength: 10)
             if let status = player.status, status.current != nil {
+                if let favourite = currentFavourite {
+                    DlnaFavouriteButton(item: favourite)
+                }
                 controls(status)
                 position(status)
                 queueButtons(status)

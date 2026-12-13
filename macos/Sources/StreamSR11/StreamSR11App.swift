@@ -49,6 +49,7 @@ struct StreamSR11App: App {
             MiniPlayerView()
                 .appearancePalette()
                 .environmentObject(model)
+                .environmentObject(model.dlnaPlayer)
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
@@ -67,6 +68,7 @@ struct StreamSR11App: App {
             MenuBarContent()
                 .appearancePalette()
                 .environmentObject(model)
+                .environmentObject(model.dlnaPlayer)
         } label: {
             Image(systemName: "waveform")
                 .accessibilityLabel("Stream SR11")
@@ -77,6 +79,7 @@ struct StreamSR11App: App {
             SettingsView()
                 .appearancePalette()
                 .environmentObject(model)
+                .environmentObject(model.dlnaPlayer)
         }
     }
 }

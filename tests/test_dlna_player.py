@@ -61,6 +61,27 @@ class PlayerCase(unittest.TestCase):
 
 
 class PlayingTests(PlayerCase):
+    def test_a_song_found_by_its_id(self):
+        fake, p = self.both()
+        songs = self.browser.songs(self.server, self.album)
+        # A stale place is ignored when the id still names the song.
+        p.play(self.server, self.album, 0, song_id=songs[2]["id"])
+        self.playing("Song 03", 2)
+        current = p.status()["current"]["song"]
+        self.assertEqual((current["server"], current["list"]),
+                         (self.server, self.album))
+        p.add(self.server, self.album, song_id=songs[3]["id"])
+        self.assertEqual(p.status()["count"], 5)
+        self.assertEqual(p.queue()["entries"][-1]["song"]["title"], "Song 04")
+
+    def test_a_song_that_is_gone(self):
+        fake, p = self.both()
+        with self.assertRaises(DlnaNotFound):
+            p.play(self.server, self.album, song_id="no such song")
+        # With a place to fall back on, the place is played.
+        p.play(self.server, self.album, 1, song_id="no such song")
+        self.playing("Song 02", 1)
+
     def test_an_album_from_a_song_on(self):
         fake, p = self.both()
         p.play(self.server, self.album, 1)
@@ -451,6 +472,18 @@ class ApiTests(PlayerCase):
         self.assertEqual(self.ask("player/remove", {"entry": entries[0]["entry"]})["index"], 7)
         self.assertEqual(self.ask("player/clear", {})["count"], 0)
 
+    def test_a_favourite_song_by_its_id(self):
+        place = {"server": self.server, "id": self.album}
+        songs = self.browser.songs(self.server, self.album)
+        answer = self.ask("player/play", {**place, "song": songs[2]["id"]})
+        self.assertEqual((answer["index"], answer["count"]), (2, 4))
+        self.playing("Song 03", 2)
+        current = self.ask("player")["current"]["song"]
+        self.assertEqual((current["server"], current["list"]), (self.server, self.album))
+        self.assertNotIn("uri", current)
+        answer = self.ask("player/add", {**place, "song": songs[0]["id"]})
+        self.assertEqual(answer["count"], 5)
+
     def test_errors(self):
         for expected, path, body in (
             (404, "player/jump", {"entry": 99}), (422, "player/jump", {"entry": "1"}),
@@ -458,6 +491,9 @@ class ApiTests(PlayerCase):
             (422, "player/play", {"server": self.server}),
             (422, "player/play", {"server": self.server, "id": "x", "position": True}),
             (404, "player/play", {"server": self.server, "id": self.album, "position": 50}),
+            (404, "player/play", {"server": self.server, "id": self.album, "song": "gone"}),
+            (422, "player/play", {"server": self.server, "id": self.album, "song": ""}),
+            (422, "player/add", {"server": self.server, "id": self.album, "song": 3}),
             (502, "player/seek", {"position_ms": 5}), (404, "player/dance", {}),
         ):
             with self.subTest(path=path, body=body):

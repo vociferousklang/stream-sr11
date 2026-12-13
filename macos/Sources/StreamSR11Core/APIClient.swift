@@ -657,6 +657,14 @@ public final class StreamSR11APIClient: @unchecked Sendable {
         return data
     }
 
+    /// Saved on this Mac only. Returns the updated favourites.
+    public func setDlnaFavourite(_ favourite: DlnaFavourite,
+                                 saved: Bool) async throws -> FavouritesResponse {
+        var body = favourite.body
+        body["favourite"] = saved
+        return try await post("/v1/local/user/favourites/dlna", body: body)
+    }
+
     public func dlnaPlayer() async throws -> DlnaPlayerStatus {
         try await get("/v1/local/dlna/player")
     }

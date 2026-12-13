@@ -16,6 +16,25 @@ public struct FavouritesResponse: Codable, Equatable, Sendable {
     public let artistIds: Set<Int>
     public let trackIds: Set<Int>
     public let missing: [MissingFavourite]
+    /// Songs and albums on DLNA servers, kept apart from the ones above.
+    public let dlna: DlnaFavourites
+
+    enum CodingKeys: String, CodingKey {
+        case albums, artists, tracks, albumIds, artistIds, trackIds, missing, dlna
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        albums = try container.decode([AlbumSummary].self, forKey: .albums)
+        artists = try container.decode([ArtistSummary].self, forKey: .artists)
+        tracks = try container.decode([TrackSummary].self, forKey: .tracks)
+        albumIds = try container.decode(Set<Int>.self, forKey: .albumIds)
+        artistIds = try container.decode(Set<Int>.self, forKey: .artistIds)
+        trackIds = try container.decode(Set<Int>.self, forKey: .trackIds)
+        missing = try container.decode([MissingFavourite].self, forKey: .missing)
+        // Older helpers do not know DLNA favourites.
+        dlna = try container.decodeIfPresent(DlnaFavourites.self, forKey: .dlna) ?? .none
+    }
 
     public func contains(_ kind: FavouriteKind, id: Int) -> Bool {
         switch kind {
@@ -26,7 +45,7 @@ public struct FavouritesResponse: Codable, Equatable, Sendable {
     }
 
     public var isEmpty: Bool {
-        albums.isEmpty && artists.isEmpty && tracks.isEmpty
+        albums.isEmpty && artists.isEmpty && tracks.isEmpty && dlna.isEmpty
     }
 }
 

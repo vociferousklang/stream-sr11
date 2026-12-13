@@ -76,6 +76,7 @@ func showMainWindow(openWindow: OpenWindowAction) {
 /// the prompt for the current state.
 struct MiniPlayerView: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var player: DlnaPlayerModel
     @Environment(\.schemePalette) private var palette
     @AppStorage(MiniPlayerKeys.keepOnTop) private var keepOnTop = true
     @State private var showResolveSheet = false
@@ -87,11 +88,41 @@ struct MiniPlayerView: View {
     static func height(hasPrompt: Bool) -> CGFloat { hasPrompt ? 356 : 306 }
     static let titleBarHeight: CGFloat = 28
 
+    private var showsDlna: Bool {
+        player.isShown(connectedToSR11: model.connectionState.isConnected)
+    }
+
     private var height: CGFloat {
-        Self.height(hasPrompt: model.listeningStatus?.promptMessage != nil)
+        if showsDlna { return Self.height(hasPrompt: player.problem != nil) }
+        return Self.height(hasPrompt: model.listeningStatus?.promptMessage != nil)
     }
 
     var body: some View {
+        Group {
+            if showsDlna {
+                DlnaMiniPlayerContent()
+            } else {
+                sr11Content
+            }
+        }
+        .frame(width: Self.width, height: height, alignment: .top)
+        // The backdrop also fills the transparent title bar above.
+        .background(alignment: .bottom) {
+            ListeningBackdrop(albumID: showsDlna ? nil : model.nowPlayingAlbumID,
+                              name: model.nowPlayingAlbum)
+                .frame(width: Self.width, height: height + Self.titleBarHeight)
+        }
+        .foregroundStyle(Color(palette.text))
+        .environment(\.colorScheme, palette.isDark ? .dark : .light)
+        .background(WindowLevelSetter(floating: keepOnTop))
+        .sheet(isPresented: $showResolveSheet) {
+            UncertaintyResolutionSheet()
+                .environmentObject(model)
+                .themedPresentation()
+        }
+    }
+
+    private var sr11Content: some View {
         VStack(spacing: 12) {
             cover
                 .padding(.top, 6)
@@ -122,20 +153,6 @@ struct MiniPlayerView: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
-        }
-        .frame(width: Self.width, height: height, alignment: .top)
-        // The backdrop also fills the transparent title bar above.
-        .background(alignment: .bottom) {
-            ListeningBackdrop(albumID: model.nowPlayingAlbumID, name: model.nowPlayingAlbum)
-                .frame(width: Self.width, height: height + Self.titleBarHeight)
-        }
-        .foregroundStyle(Color(palette.text))
-        .environment(\.colorScheme, palette.isDark ? .dark : .light)
-        .background(WindowLevelSetter(floating: keepOnTop))
-        .sheet(isPresented: $showResolveSheet) {
-            UncertaintyResolutionSheet()
-                .environmentObject(model)
-                .themedPresentation()
         }
     }
 

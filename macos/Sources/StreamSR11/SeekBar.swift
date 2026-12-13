@@ -86,7 +86,8 @@ struct SeekBar: View {
 
 /// Pointer tracking in AppKit: the mini player's window moves when its
 /// background is dragged, and only an NSView can refuse that for its area.
-private struct SeekPointerArea: NSViewRepresentable {
+/// Also used by the DLNA seek bar.
+struct SeekPointerArea: NSViewRepresentable {
     let onBegin: (Double) -> Void
     let onMove: (Double) -> Void
     let onEnd: (Double) -> Void

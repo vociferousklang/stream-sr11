@@ -5,6 +5,12 @@ public struct DlnaServer: Decodable, Equatable, Hashable, Identifiable, Sendable
     public let id: String
     public let name: String
     public let model: String?
+
+    public init(id: String, name: String, model: String?) {
+        self.id = id
+        self.name = name
+        self.model = model
+    }
 }
 
 public struct DlnaSearchResponse: Decodable, Equatable, Sendable {
@@ -58,12 +64,15 @@ public struct DlnaSong: Decodable, Equatable, Identifiable, Sendable {
     public let bitDepth: Int?
     public let format: String?
     public let art: String?
+    /// For a song in the queue: the server and the list it was played from.
+    public let server: String?
+    public let list: String?
 
     public var id: Int { position }
 
     enum CodingKeys: String, CodingKey {
         case position, title, artist, album, trackNumber, durationMs
-        case sampleRateHz, bitDepth, format, art
+        case sampleRateHz, bitDepth, format, art, server, list
         case objectID = "id"
     }
 
@@ -152,6 +161,16 @@ public struct DlnaPlace: Hashable, Sendable {
         isAlbum = false
     }
 
+    public init(server: DlnaServer, objectID: String, title: String,
+                subtitle: String?, art: String?, isAlbum: Bool) {
+        self.server = server
+        self.objectID = objectID
+        self.title = title
+        self.subtitle = subtitle
+        self.art = art
+        self.isAlbum = isAlbum
+    }
+
     public init(server: DlnaServer, folder: DlnaFolder) {
         self.server = server
         objectID = folder.objectID
@@ -220,6 +239,10 @@ public enum DlnaCommand: Equatable, Sendable {
     case play(DlnaPlace, position: Int?)
     /// One song, or without a position the whole list.
     case add(DlnaPlace, position: Int?, upcoming: Bool)
+    /// A list from a song found by the server's id for it, which still
+    /// works when the list has changed since: for favourites.
+    case playSong(DlnaFavourite)
+    case addSong(DlnaFavourite, upcoming: Bool)
     case pause, resume, next, previous, clear
     case seek(Int)
     case jump(Int)
@@ -227,8 +250,8 @@ public enum DlnaCommand: Equatable, Sendable {
 
     var name: String {
         switch self {
-        case .play: return "play"
-        case .add: return "add"
+        case .play, .playSong: return "play"
+        case .add, .addSong: return "add"
         case .pause: return "pause"
         case .resume: return "resume"
         case .next: return "next"
@@ -246,6 +269,11 @@ public enum DlnaCommand: Equatable, Sendable {
             return Self.list(place, position)
         case .add(let place, let position, let upcoming):
             return Self.list(place, position).merging(["upcoming": upcoming]) { $1 }
+        case .playSong(let song):
+            return ["server": song.server, "id": song.list, "song": song.objectID]
+        case .addSong(let song, let upcoming):
+            return ["server": song.server, "id": song.list, "song": song.objectID,
+                    "upcoming": upcoming]
         case .pause, .resume, .next, .previous, .clear:
             return [:]
         case .seek(let position):
@@ -259,5 +287,135 @@ public enum DlnaCommand: Equatable, Sendable {
         var body: [String: Any] = ["server": place.server.id, "id": place.objectID]
         if let position { body["position"] = position }
         return body
+    }
+}
+
+// --- favourites --------------------------------------------------------------
+
+/// A song or album on a DLNA server, kept as a favourite on this Mac.
+///
+/// It is known by the server's own id, never matched to a song on the SR11's
+/// drive. Servers can list one song in several places under different ids,
+/// so the names are kept too.
+public struct DlnaFavourite: Codable, Equatable, Hashable, Identifiable, Sendable {
+    public enum Kind: String, Codable, Sendable {
+        case album, track
+    }
+
+    public let kind: Kind
+    public let server: String
+    public let objectID: String
+    /// The list a song is played from; for an album, the album.
+    public let list: String
+    public let serverName: String
+    public let title: String
+    public let artist: String?
+    public let album: String?
+    public let durationMs: Int?
+    public let createdAt: String?
+
+    public var id: String { "\(kind.rawValue)\u{1F}\(server)\u{1F}\(objectID)" }
+
+    enum CodingKeys: String, CodingKey {
+        case kind, server, list, serverName, title, artist, album, durationMs, createdAt
+        case objectID = "id"
+    }
+
+    public init(kind: Kind, server: String, objectID: String, list: String,
+                serverName: String, title: String, artist: String?,
+                album: String?, durationMs: Int?, createdAt: String? = nil) {
+        self.kind = kind
+        self.server = server
+        self.objectID = objectID
+        self.list = list
+        self.serverName = serverName
+        self.title = title
+        self.artist = Self.text(artist)
+        self.album = Self.text(album)
+        self.durationMs = durationMs
+        self.createdAt = createdAt
+    }
+
+    /// A song as shown in an open list.
+    public init(song: DlnaSong, in place: DlnaPlace) {
+        self.init(kind: .track, server: place.server.id, objectID: song.objectID,
+                  list: song.list ?? place.objectID, serverName: place.server.name,
+                  title: song.title, artist: song.artist, album: song.album,
+                  durationMs: song.durationMs)
+    }
+
+    /// A song in the queue, which knows where it came from.
+    public init?(song: DlnaSong, serverName: String) {
+        guard let server = song.server, let list = song.list else { return nil }
+        self.init(kind: .track, server: server, objectID: song.objectID,
+                  list: list, serverName: serverName, title: song.title,
+                  artist: song.artist, album: song.album,
+                  durationMs: song.durationMs)
+    }
+
+    /// An open album.
+    public init?(album place: DlnaPlace) {
+        guard place.isAlbum else { return nil }
+        self.init(kind: .album, server: place.server.id, objectID: place.objectID,
+                  list: place.objectID, serverName: place.server.name,
+                  title: place.title, artist: place.subtitle, album: nil,
+                  durationMs: nil)
+    }
+
+    /// Where it is played from or opened.
+    public var place: DlnaPlace {
+        DlnaPlace(server: DlnaServer(id: server, name: serverName, model: nil),
+                  objectID: list, title: kind == .album ? title : (album ?? title),
+                  subtitle: kind == .album ? artist : nil, art: nil,
+                  isAlbum: kind == .album)
+    }
+
+    /// The same song or album, maybe listed elsewhere on the same server.
+    public func isSame(as other: DlnaFavourite) -> Bool {
+        guard kind == other.kind, server == other.server else { return false }
+        if objectID == other.objectID { return true }
+        return Self.fold(title) == Self.fold(other.title)
+            && Self.fold(artist) == Self.fold(other.artist)
+            && (kind == .album || Self.fold(album) == Self.fold(other.album))
+    }
+
+    var body: [String: Any] {
+        var body: [String: Any] = [
+            "kind": kind.rawValue, "server": server, "id": objectID,
+            "list": list, "server_name": serverName, "title": title,
+        ]
+        if let artist { body["artist"] = artist }
+        if let album { body["album"] = album }
+        if let durationMs { body["duration_ms"] = durationMs }
+        return body
+    }
+
+    private static func text(_ value: String?) -> String? {
+        guard let value, !value.isEmpty else { return nil }
+        return value
+    }
+
+    private static func fold(_ value: String?) -> String {
+        (value ?? "").precomposedStringWithCanonicalMapping
+            .lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+public struct DlnaFavourites: Codable, Equatable, Sendable {
+    public let albums: [DlnaFavourite]
+    public let tracks: [DlnaFavourite]
+
+    public static let none = DlnaFavourites(albums: [], tracks: [])
+
+    public init(albums: [DlnaFavourite], tracks: [DlnaFavourite]) {
+        self.albums = albums
+        self.tracks = tracks
+    }
+
+    public var isEmpty: Bool { albums.isEmpty && tracks.isEmpty }
+
+    /// Every saved entry for this song or album.
+    public func matches(_ item: DlnaFavourite) -> [DlnaFavourite] {
+        (item.kind == .album ? albums : tracks).filter { $0.isSame(as: item) }
     }
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Heart songs and albums on DLNA servers. They appear under From DLNA Servers in Favourites and play from there. Favourites for the SR11's drive are unchanged.
+- Show DLNA playback in the mini player and the menu bar, with controls, seeking and a heart for the current song.
+
 ## 0.3.4 — 2026-12-13
 
 - Show waveform covers in 12 colour palettes when album or track artwork is missing. The title and artist determine the design.

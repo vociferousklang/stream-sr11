@@ -56,7 +56,7 @@ from .metadata import (
     ProviderThrottled,
     ProviderUnavailable,
 )
-from .user_library import UserLibraryError
+from .user_library import DlnaFavourite, UserLibraryError
 from .service import (
     CommandResult,
     DuplicateRequestError,
@@ -1071,6 +1071,15 @@ class _Handler(BaseHTTPRequestHandler):
                     _required_string(body, "kind"),
                     _required_int(body, "id"), favourite,
                 )
+            if path == "/v1/local/user/favourites/dlna":
+                favourite = body.get("favourite")
+                if type(favourite) is not bool:
+                    raise APIError(
+                        422, "invalid_body", "favourite must be a boolean",
+                    )
+                return user.set_dlna_favourite(
+                    _dlna_favourite(body), favourite,
+                )
             if path == "/v1/local/user/history/clear":
                 return user.clear_history()
             raise APIError(404, "not_found", "unknown endpoint")
@@ -1154,14 +1163,18 @@ class _Handler(BaseHTTPRequestHandler):
                      _optional_int(body, "position"))
             if place[2] is not None and place[2] < 0:
                 raise APIError(422, "invalid_body", "position is invalid")
+            song_id = body.get("song")
+            if song_id is not None:
+                song_id = _required_long_text(body, "song")
             if action == "play":
                 def respond(player):
-                    return player.play(*place)
+                    return player.play(*place, song_id=song_id)
             else:
                 upcoming = _optional_bool(body, "upcoming", False)
 
                 def respond(player):
-                    return player.add(*place, upcoming=upcoming)
+                    return player.add(*place, upcoming=upcoming,
+                                      song_id=song_id)
         elif action in ("pause", "resume", "next", "previous", "clear"):
             def respond(player):
                 return getattr(player, action)()
@@ -1747,6 +1760,26 @@ def _optional_string(body, key):
     if not isinstance(value, str) or not value:
         raise APIError(422, "invalid_body", f"{key} must be a nonempty string")
     return value
+
+
+def _dlna_favourite(body) -> DlnaFavourite:
+    duration = body.get("duration_ms")
+    if duration is not None and (type(duration) is not int or duration < 0):
+        raise APIError(422, "invalid_body", "duration_ms is invalid")
+    try:
+        return DlnaFavourite(
+            kind=_required_string(body, "kind"),
+            server_id=_required_long_text(body, "server"),
+            object_id=_required_long_text(body, "id"),
+            list_id=_required_long_text(body, "list"),
+            server_name=_required_long_text(body, "server_name"),
+            title=_required_long_text(body, "title"),
+            artist=_optional_string(body, "artist"),
+            album=_optional_string(body, "album"),
+            duration_ms=duration,
+        )
+    except ValueError as exc:
+        raise APIError(422, "invalid_body", str(exc)) from exc
 
 
 def _optional_bool(body, key, default):

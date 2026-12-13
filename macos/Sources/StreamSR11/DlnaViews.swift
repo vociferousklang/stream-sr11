@@ -122,7 +122,13 @@ struct DlnaListView: View {
                         Text(artist).font(.title3).foregroundStyle(.themeSecondary)
                     }
                     Text(place.server.name).font(.callout).foregroundStyle(.themeTertiary)
-                    playButtons.padding(.top, 4)
+                    HStack(spacing: 10) {
+                        playButtons
+                        if let album = DlnaFavourite(album: place) {
+                            DlnaFavouriteButton(item: album, size: 16)
+                        }
+                    }
+                    .padding(.top, 4)
                 }
                 Spacer(minLength: 0)
             }
@@ -192,6 +198,10 @@ struct DlnaListView: View {
                         send(.add(inside, position: nil, upcoming: false))
                     }
                 }
+                if let album = DlnaFavourite(album: inside) {
+                    Divider()
+                    DlnaFavouriteMenuButton(item: album)
+                }
             }
     }
 
@@ -249,6 +259,7 @@ struct DlnaListView: View {
                     .monospacedDigit()
                     .foregroundStyle(.themeSecondary)
                     .frame(width: 52, alignment: .trailing)
+                DlnaFavouriteButton(item: DlnaFavourite(song: song, in: place), size: 12)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -263,6 +274,8 @@ struct DlnaListView: View {
                 Button("Add to Queue") {
                     send(.add(place, position: song.position, upcoming: false))
                 }
+                Divider()
+                DlnaFavouriteMenuButton(item: DlnaFavourite(song: song, in: place))
             }
             .accessibilityElement(children: .combine)
             .accessibilityAction { send(.play(place, position: song.position)) }

@@ -25,6 +25,12 @@ final class DlnaPlayerModel: ObservableObject {
 
     /// There is something to show or control.
     var isActive: Bool { (status?.count ?? 0) > 0 }
+    /// A song is playing or paused, so the SR11's knob is on DLNA: this is
+    /// what the mini player and the menu bar show.
+    var isInUse: Bool {
+        guard isActive, let state = status?.state else { return false }
+        return state == .starting || state == .playing || state == .paused
+    }
     var problem: String? {
         (message ?? status?.problem).map { $0.prefix(1).uppercased() + $0.dropFirst() }
     }

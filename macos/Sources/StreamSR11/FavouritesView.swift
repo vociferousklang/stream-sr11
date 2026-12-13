@@ -52,6 +52,9 @@ struct FavouritesView: View {
                         RowList(items: favourites.tracks) { SearchTrackRow(track: $0) }
                     }
                 }
+                if !favourites.dlna.isEmpty {
+                    DlnaFavouritesSection(favourites: favourites.dlna)
+                }
                 if !favourites.missing.isEmpty {
                     Text("Not in the current library, kept for when they return: "
                          + favourites.missing.map(\.name).joined(separator: ", "))
@@ -81,6 +84,108 @@ struct FavouritesView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
+    }
+}
+
+/// Songs and albums hearted on DLNA servers. They play when the SR11's knob
+/// is on DLNA and the server is on the network.
+private struct DlnaFavouritesSection: View {
+    let favourites: DlnaFavourites
+
+    @EnvironmentObject private var model: AppModel
+
+    private var servers: String {
+        let names = (favourites.albums + favourites.tracks).map(\.serverName)
+        var seen = Set<String>()
+        return names.filter { seen.insert($0).inserted }.joined(separator: ", ")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(
+                title: "From DLNA Servers",
+                subtitle: "On \(servers). Turn the SR11's knob to DLNA to play them.",
+            )
+            if let message = model.dlnaFavouriteMessage {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+            }
+            if !favourites.albums.isEmpty {
+                RowList(items: favourites.albums) { row($0) }
+            }
+            if !favourites.tracks.isEmpty {
+                RowList(items: favourites.tracks) { row($0) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ item: DlnaFavourite) -> some View {
+        if item.kind == .album {
+            HStack(spacing: 12) {
+                NavigationLink(value: item.place) {
+                    HStack(spacing: 12) {
+                        DlnaArtwork(key: nil, name: item.title, artist: item.artist, radius: 5)
+                            .frame(width: 38, height: 38)
+                        details(item.title, [item.artist, item.serverName])
+                        Spacer()
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                DlnaFavouriteButton(item: item)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .contextMenu { menu(item) }
+        } else {
+            HStack(spacing: 12) {
+                Image(systemName: "music.note")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.themeSecondary)
+                    .frame(width: 38)
+                details(item.title, [item.artist, item.album, item.serverName])
+                Spacer(minLength: 12)
+                Text(StreamSR11Format.duration(item.durationMs))
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.themeSecondary)
+                DlnaFavouriteButton(item: item)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) { play(item) }
+            .help("Double-click to play from here")
+            .contextMenu { menu(item) }
+            .accessibilityElement(children: .combine)
+            .accessibilityAction { play(item) }
+        }
+    }
+
+    private func details(_ title: String, _ parts: [String?]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1)
+            Text(parts.compactMap { $0 }.joined(separator: " · "))
+                .font(.caption)
+                .foregroundStyle(.themeSecondary)
+                .lineLimit(1)
+        }
+    }
+
+    @ViewBuilder
+    private func menu(_ item: DlnaFavourite) -> some View {
+        Button(item.kind == .album ? "Play" : "Play from Here") { play(item) }
+        Button("Add to Queue") {
+            Task { await model.playDlnaFavourite(item, add: true) }
+        }
+        Divider()
+        DlnaFavouriteMenuButton(item: item)
+    }
+
+    private func play(_ item: DlnaFavourite) {
+        Task { await model.playDlnaFavourite(item) }
     }
 }
 

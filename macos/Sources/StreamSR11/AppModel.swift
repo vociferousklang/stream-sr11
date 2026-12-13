@@ -101,9 +101,12 @@ final class AppModel: ObservableObject {
     enum ModelError: LocalizedError {
         case backendUnavailable
         case staleSession
+        case message(String)
 
         var errorDescription: String? {
             switch self {
+            case .message(let text):
+                return text
             case .backendUnavailable:
                 return "The local library backend is not ready."
             case .staleSession:
@@ -165,6 +168,8 @@ final class AppModel: ObservableObject {
     @Published var albumGenre: String?
     @Published var albumSort: AlbumSort = .name
     @Published var favourites: FavouritesResponse?
+    /// Why a DLNA favourite could not be played.
+    @Published var dlnaFavouriteMessage: String?
     @Published var playHistory: PlayHistoryResponse?
     /// Why favourites or history could not be read or saved.
     @Published var userLibraryMessage: String?
@@ -477,6 +482,8 @@ final class AppModel: ObservableObject {
             guard health.libraryMissing != true else {
                 // A new user has no library yet: an empty state, not an error.
                 _ = try? await statsTask
+                // DLNA favourites need no library.
+                await loadFavourites()
                 if session == backendSession { isLoading = false }
                 return
             }
@@ -540,8 +547,29 @@ final class AppModel: ObservableObject {
         dlnaSearch = outcome
     }
 
+    /// Whether the helper knows this server, as after a search that found it.
+    func knowsDlnaServer(_ id: String) -> Bool {
+        guard case .finished(let found) = dlnaSearch else { return false }
+        return found.servers.contains { $0.id == id }
+    }
+
+    /// Searches once if the server is not known, as for a favourite opened
+    /// before the DLNA page was. Nil when found, else what to tell.
+    func findDlnaServer(_ id: String, name: String) async -> String? {
+        if knowsDlnaServer(id) { return nil }
+        while dlnaSearch == .searching {
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
+        if !knowsDlnaServer(id) { await searchDlna() }
+        if knowsDlnaServer(id) { return nil }
+        return "\(name) was not found on your network. Check that it is switched on, then try again."
+    }
+
     func dlnaPage(_ place: DlnaPlace, offset: Int) async throws -> DlnaPage {
         guard let api else { throw ModelError.backendUnavailable }
+        if let problem = await findDlnaServer(place.server.id, name: place.server.name) {
+            throw ModelError.message(problem)
+        }
         return try await api.browseDlna(
             server: place.server.id, objectID: place.objectID, offset: offset,
         )
@@ -740,6 +768,69 @@ final class AppModel: ObservableObject {
             guard session == backendSession else { return }
             userLibraryMessage = error.localizedDescription
         }
+    }
+
+    /// Saved entries for this DLNA song or album, wherever it was hearted.
+    func dlnaFavouriteMatches(_ item: DlnaFavourite) -> [DlnaFavourite] {
+        favourites?.dlna.matches(item) ?? []
+    }
+
+    /// The song in the DLNA queue as a favourite, named by its server.
+    func dlnaFavourite(for song: DlnaSong) -> DlnaFavourite? {
+        guard let server = song.server else { return nil }
+        var name = server
+        if case .finished(let found) = dlnaSearch,
+           let known = found.servers.first(where: { $0.id == server }) {
+            name = known.name
+        } else if let saved = favourites?.dlna.tracks.first(where: { $0.server == server }) {
+            name = saved.serverName
+        }
+        return DlnaFavourite(song: song, serverName: name)
+    }
+
+    func isDlnaFavourite(_ item: DlnaFavourite) -> Bool {
+        !dlnaFavouriteMatches(item).isEmpty
+    }
+
+    /// Hearts it, or removes every saved copy of it.
+    func toggleDlnaFavourite(_ item: DlnaFavourite) async {
+        guard let api else { return }
+        let session = backendSession
+        let saved = dlnaFavouriteMatches(item)
+        do {
+            var value: FavouritesResponse?
+            if saved.isEmpty {
+                value = try await api.setDlnaFavourite(item, saved: true)
+            } else {
+                for entry in saved {
+                    value = try await api.setDlnaFavourite(entry, saved: false)
+                }
+            }
+            guard session == backendSession else { return }
+            if let value { favourites = value }
+            userLibraryMessage = nil
+        } catch {
+            guard session == backendSession else { return }
+            userLibraryMessage = error.localizedDescription
+        }
+    }
+
+    /// Plays a hearted DLNA song from its list, or a hearted album.
+    func playDlnaFavourite(_ item: DlnaFavourite, add: Bool = false) async {
+        dlnaFavouriteMessage = nil
+        if let problem = await findDlnaServer(item.server, name: item.serverName) {
+            dlnaFavouriteMessage = problem
+            return
+        }
+        switch (item.kind, add) {
+        case (.track, false): await dlnaPlayer.send(.playSong(item))
+        case (.track, true): await dlnaPlayer.send(.addSong(item, upcoming: false))
+        case (.album, false): await dlnaPlayer.send(.play(item.place, position: nil))
+        case (.album, true):
+            await dlnaPlayer.send(.add(item.place, position: nil, upcoming: false))
+        }
+        // The DLNA bar may not be showing on this page.
+        dlnaFavouriteMessage = dlnaPlayer.problem
     }
 
     func loadPlayHistory() async {
