@@ -1186,7 +1186,7 @@ class CachedLibrary:
             window = slice(offset, offset + limit)
             native = None
             if self._rust_search:
-                from .rust_search import Ranker
+                from .rust_search import Ranker, fallback_reason
                 try:
                     if self._ranker is None:
                         self._ranker = Ranker(
@@ -1196,15 +1196,10 @@ class CachedLibrary:
                     native = self._ranker.search(parsed, scope, offset, limit)
                 except (OSError, ValueError) as exc:
                     # Discard the whole reply. Never combine pages from different engines.
-                    said = list(getattr(exc, "__notes__", ()))
-                    if self._ranker is not None:
-                        if self._ranker.close():
-                            said.append("search helper said: " + self._ranker.diagnostic)
-                        self._ranker = None
+                    stderr = self._ranker.close() if self._ranker is not None else ""
+                    self._ranker = None
                     self._rust_search = False
-                    # Name the cause, never the query. The messages are fixed
-                    # strings, and the notes hold the helper's own stderr.
-                    cause = "; ".join([f"{type(exc).__name__}: {exc}", *said])
+                    cause = fallback_reason(exc, stderr)
                     logging.getLogger(__name__).warning(
                         "Rust search unavailable (%s). Using Python for this library session.",
                         cause,

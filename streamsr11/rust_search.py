@@ -1,5 +1,6 @@
 """Optional local ranker. The library lock serializes requests and generation changes."""
 from pathlib import Path
+import re
 import socket
 import struct
 import subprocess
@@ -12,6 +13,30 @@ BUNDLED = ROOT.parent.parent / "MacOS" / "sr11-search"
 DEVELOPMENT = ROOT / "rust/search/target/release/sr11-search"
 GROUPS = ("albums", "artists", "genres", "tracks")
 _U32 = struct.Struct(">I")
+
+
+def fallback_reason(exc, stderr=""):
+    """Only log protocol diagnostics. Free-form errors can echo user input."""
+    reason = type(exc).__name__
+    if isinstance(exc, OSError) and exc.errno is not None:
+        reason += f" (errno {exc.errno})"
+    elif str(exc) in {
+        "search message too large", "search field too large", "search index too large",
+        "search version mismatch", "search helper closed", "invalid search total",
+        "invalid search positions",
+    }:
+        reason += ": " + str(exc)
+    stderr = stderr or getattr(exc, "helper_stderr", "")
+    if stderr:
+        # Rust main returns io::Result. Keep the error kind, never its payload.
+        match = re.match(
+            r"Error: (?:Kind\(|(?:Custom|Os) \{ (?:code: -?[0-9]+, )?kind: )"
+            r"(InvalidData|InvalidInput|UnexpectedEof|BrokenPipe|ConnectionReset|"
+            r"ConnectionAborted|WriteZero|Interrupted|TimedOut|OutOfMemory|Other)\b",
+            stderr,
+        )
+        reason += "; search helper said: " + (match[1] if match else "[unrecognised error]")
+    return reason
 
 
 def bundled():
@@ -119,7 +144,7 @@ class Ranker:
                 raise ValueError("search version mismatch")
         except BaseException as exc:
             if self.close():
-                exc.add_note("search helper said: " + self.diagnostic)
+                exc.helper_stderr = self.diagnostic
             raise
 
     def _read(self, size, deadline):

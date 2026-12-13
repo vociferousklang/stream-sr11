@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.2 — 2026-12-13
+
+- Record search fallback reasons while keeping search terms out of logs.
+- Include the Rust standard library notice and check the toolchain version during packaging.
+- Read version information from the backend and Info.plist.
+- Fix the macOS connection test and add a macOS test script.
+
+See the [release notes](docs/release-notes-0.3.2.md).
+
 ## 0.3.1 — 2026-12-13
 
 - Applied the Glass setting across the library, queue, sidebar, playback bars, Listening Room and mini player in all five themes.

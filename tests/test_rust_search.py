@@ -176,6 +176,17 @@ class NativeSearchTests(unittest.TestCase):
         self.assertIn("InvalidData", line)
         self.assertNotIn("secret", line)
 
+    def test_fallback_filters_echoed_query_from_exception_and_stderr(self):
+        with patch.object(rust_search, "Ranker") as ranker, \
+                self.assertLogs("streamsr11.cached_library", level="WARNING") as log:
+            ranker.return_value.search.side_effect = ValueError("secret words")
+            ranker.return_value.close.return_value = 'Error: Custom { kind: InvalidData, error: "secret words" }'
+            self.assertEqual(self.native.search("secret words"), self.control.search("secret words"))
+        [line] = log.output
+        self.assertIn("InvalidData", line)
+        self.assertNotIn("secret", line)
+        self.assertNotIn("words", line)
+
     def test_close_reads_stderr_once_and_caps_it(self):
         self.require_binary()
         self.native.search("blue")
