@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Stream SR11 — macOS controller for the FiiO SR11</title>
-<meta name="description" content="Stream SR11 is a free, independent native macOS controller for the FiiO SR11. Browse your attached music drive or DLNA music servers and control playback on your hi-fi.">
+<meta name="description" content="Stream SR11 is a free, independent native macOS controller for the FiiO SR11. Browse USB music libraries and DLNA servers, search your collection and control playback through your hi-fi.">
 <link rel="icon" type="image/svg+xml" href="img/spectrum.svg">
 <link rel="canonical" href="https://vociferousklang.github.io/stream-sr11/">
 <meta property="og:title" content="Stream SR11">
@@ -196,6 +196,7 @@ footer p:last-child{margin-bottom:0}
    <a href="#tour">Features</a>
    <a href="#network">DLNA</a>
    <a href="#video">Demo</a>
+   <a href="#latest">What’s new</a>
    <a href="#install">Installation</a>
    <a href="#good-to-know">Support</a>
    <a href="https://github.com/vociferousklang/stream-sr11">GitHub</a>
@@ -204,17 +205,17 @@ footer p:last-child{margin-bottom:0}
    <div>
     <p class="eyebrow">Native macOS · FiiO SR11</p>
     <h1>Digital music.<br>Direct control.</h1>
-    <p class="intro">Explore your music library and control your FiiO SR11 from your Mac.</p>
-    <p class="detail">Browse music on the SR11’s attached drive or a DLNA server, build your listening queue and enjoy playback through your existing hi-fi system.</p>
+    <p class="intro">Your music collection. Your hi-fi. A dedicated macOS experience.</p>
+    <p class="detail">Explore albums, discover network music libraries and organise your listening queue in a native Mac interface. Your FiiO SR11 handles playback through your existing hi-fi.</p>
     <div class="btns">
-     <a class="btn" href="https://github.com/vociferousklang/stream-sr11/releases/download/v0.2.4/Stream-SR11-0.2.4.dmg">Download for macOS</a>
+     <a class="btn" href="https://github.com/vociferousklang/stream-sr11/releases/latest">Download for macOS</a>
      <a class="btn alt" href="#video">Watch the demo</a>
     </div>
-    <p class="small">Version 0.2.4 · Free &amp; open source<br>Apple silicon · macOS 14 or later · <a href="#install">Installation guide</a></p>
+    <p class="small">Free &amp; open source · <a href="https://github.com/vociferousklang/stream-sr11/releases/latest">Latest release</a><br>Apple silicon · macOS 14 or later · <a href="#install">Installation guide</a></p>
    </div>
    <div class="stage">
     <img class="shot" src="img/listening-room.webp" width="2000" height="1250" fetchpriority="high" alt="Stream SR11 Listening Room with album artwork, playback controls and the upcoming queue">
-    <p class="stage-caption">The Listening Room · Local playback</p>
+    <p class="stage-caption">The Listening Room · Local playback · Earlier build</p>
    </div>
   </div>
  </div>
@@ -240,7 +241,7 @@ footer p:last-child{margin-bottom:0}
     <a href="#local-setup">Set up local playback</a>
    </article>
    <article class="source-card">
-    <div class="mode-label"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="6" rx="1"/><rect x="2" y="15" width="8" height="6" rx="1"/><rect x="14" y="15" width="8" height="6" rx="1"/><path d="M12 9v3m-6 3v-3h12v3"/></svg> DLNA mode · New in 0.2.0</div>
+    <div class="mode-label"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="6" rx="1"/><rect x="2" y="15" width="8" height="6" rx="1"/><rect x="14" y="15" width="8" height="6" rx="1"/><path d="M12 9v3m-6 3v-3h12v3"/></svg> DLNA mode</div>
     <h3>Music on your network</h3>
     <p>Discover DLNA music servers, such as a compatible NAS or computer. Browse artists, albums and tracks, then play them directly on the SR11 using an application-managed queue.</p>
     <a href="#dlna-setup">Set up DLNA playback</a>
@@ -250,12 +251,21 @@ footer p:last-child{margin-bottom:0}
  </div>
 </section>
 
+<section class="band white" id="latest">
+ <div class="wrap">
+  <p class="eyebrow">Latest release</p>
+  <h2>What's new in 0.3.0</h2>
+  <p class="lead">Build 11 introduces Rust-backed local library search, fixes stale library results after a catalogue refresh, and improves connection handling and local network validation. The audio playback path remains unchanged.</p>
+  <p><a href="https://github.com/vociferousklang/stream-sr11/releases/latest">Read the latest release notes and download</a></p>
+ </div>
+</section>
+
 <section class="band white" id="tour">
  <div class="wrap">
   <div class="pair">
    <div>
     <p class="eyebrow">Your collection</p>
-    <h2>Explore your music library</h2>
+    <h2>Rediscover your collection</h2>
     <p>Discover familiar favourites and forgotten albums in an artwork-led library. Browse by album, artist, track or genre, with sorting and filtering to help you find what you want to hear.</p>
     <p>The local library is cached on your Mac, so you can browse it even when the SR11 is offline.</p>
    </div>
@@ -269,7 +279,7 @@ footer p:last-child{margin-bottom:0}
   <div class="pair flip">
    <div>
     <p class="eyebrow">Audio information</p>
-    <h2>Know your source</h2>
+    <h2>Every recording in detail</h2>
     <p>See track duration, sample rate, bit depth and PCM or DSD format, with technical summaries for albums in your local library.</p>
     <p>Information is collected from the SR11 as you listen. It describes the reported source, not an independent measurement of the digital audio output.</p>
    </div>
@@ -282,12 +292,12 @@ footer p:last-child{margin-bottom:0}
  <div class="wrap two">
   <div>
    <img class="shot" src="img/search.webp" width="1400" height="897" loading="lazy" alt="Search results for the word glass, showing a matching album and songs">
-   <h3>Instant library search</h3>
-   <p>Find tracks, albums, artists and genres in your local library with a single search. Press Command-K to open search.</p>
+   <h3>Find your next listen</h3>
+   <p>Find tracks, albums, artists and genres in your local library with a unified search, now powered by a dedicated Rust helper with a Python fallback. Press Command-K to open search.</p>
   </div>
   <div>
    <img class="shot" src="img/queue.webp" width="1400" height="897" loading="lazy" alt="The Play Queue with nine songs and the current one highlighted">
-   <h3>Flexible playback control</h3>
+   <h3>Your listening queue, your way</h3>
    <p>Play an album, arrange the local playback queue, save favourites and rediscover recently played music.</p>
   </div>
  </div>
@@ -298,8 +308,8 @@ footer p:last-child{margin-bottom:0}
   <div class="top">
    <div>
     <p class="eyebrow">The Listening Room</p>
-    <h2>Make the room your own</h2>
-    <p>Five appearance themes, from understated Graphite to warm Valve and adaptive Album Art. Choose a theme below to preview the local playback interface.</p>
+    <h2>A listening room of your own</h2>
+    <p>Five appearance themes, from understated Graphite to warm Valve and adaptive Album Art. Choose a theme below to preview the local playback interface. These images show an earlier build.</p>
    </div>
    <div class="pick" role="group" aria-label="Choose an appearance theme">
     <button type="button" data-t="album-art" aria-pressed="false" style="--c:#c08f3a"><i></i>Album Art</button>
@@ -389,9 +399,9 @@ footer p:last-child{margin-bottom:0}
    <div><h3>Support and feedback</h3><p><a href="https://github.com/vociferousklang/stream-sr11/issues">Report an issue on GitHub</a> with steps to reproduce, macOS and SR11 firmware versions, and server software for DLNA issues. Reports are public; please omit private library and network data.</p></div>
   </div>
   <div class="next" id="compatibility">
-   <h3>DLNA compatibility in v0.2.0</h3>
+   <h3>Current DLNA compatibility</h3>
    <p>Tested with one SR11, MiniDLNA and FLAC files. Other servers and formats are not yet verified. There is a short pause between tracks, and changing tracks while paused may briefly resume the previous track. The mini player, favourites and listening history currently apply to the local library only.</p>
-   <p><a href="https://github.com/vociferousklang/stream-sr11#known-limitations">Read all known limitations</a> · <a href="https://github.com/vociferousklang/stream-sr11/releases/tag/v0.2.0">Release notes</a></p>
+   <p><a href="https://github.com/vociferousklang/stream-sr11#known-limitations">Read all known limitations</a> · <a href="https://github.com/vociferousklang/stream-sr11/releases/latest">Release notes</a></p>
   </div>
  </div>
 </section>
@@ -399,7 +409,7 @@ footer p:last-child{margin-bottom:0}
 <section class="end">
  <div class="wrap">
   <div><h2>Ready to listen?</h2><p>Free, open-source native macOS control for your FiiO SR11.</p></div>
-  <a class="btn" href="https://github.com/vociferousklang/stream-sr11/releases/download/v0.2.4/Stream-SR11-0.2.4.dmg">Download Stream SR11 for macOS</a>
+  <a class="btn" href="https://github.com/vociferousklang/stream-sr11/releases/latest">Download Stream SR11 for macOS</a>
  </div>
 </section>
 </main>
@@ -415,7 +425,7 @@ footer p:last-child{margin-bottom:0}
   </nav>
   <p>Stream SR11 is an independent, unofficial application developed to provide interoperability with the FiiO SR11 network audio transport.</p>
   <p>Stream SR11 is not affiliated with, endorsed by or sponsored by FiiO. FiiO and its associated product names are trademarks of their respective owners and are referenced solely to identify compatible hardware.</p>
-  <p>Screenshots and video show the actual local-library interface, using a fictional demonstration collection. They predate the DLNA interface.</p>
+  <p>Screenshots and video show the actual local-library interface from an earlier build, using a fictional demonstration collection. They predate the DLNA interface; current DLNA features are described above.</p>
   <p>Copyright © 2026 Vociferous Klang. Free software under the GNU General Public License, version 3 or later, with no warranty.</p>
  </div>
 </footer>
