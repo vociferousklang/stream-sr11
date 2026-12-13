@@ -21,7 +21,14 @@ version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/C
 mkdir -p "$ROOT/dist"
 out="$ROOT/dist"
 if [ "$release" = 1 ]; then
-    [ "$version" = 0.3.1 ] || exit 1
+    # streamsr11/__init__.py is the one place the release number is typed.
+    source_version="$(sed -nE "s/^__version__ = ['\"]([0-9]+\.[0-9]+\.[0-9]+)['\"]$/\1/p" streamsr11/__init__.py)"
+    [ "$version" = "$source_version" ] || {
+        echo "The app says $version but streamsr11/__init__.py says ${source_version:-nothing}." >&2
+        exit 1
+    }
+    notes="$ROOT/docs/release-notes-$version.md"
+    [ -f "$notes" ] || { echo "Write docs/release-notes-$version.md first." >&2; exit 1; }
     out="$(mktemp -d "$out/Public.XXXXXXXX")"
 fi
 name="Stream-SR11-$version.dmg"
@@ -40,7 +47,7 @@ ditto --noextattr --noqtn "$APP" "$tmp/image/Stream SR11.app"
 cp -X "$DIR/installer/Read Me First.txt" "$tmp/image/"
 ln -s /Applications "$tmp/image/Applications"
 if [ "$release" = 1 ]; then
-    cp -X "$ROOT/docs/release-notes-0.3.1.md" "$tmp/image/Release Notes.txt"
+    cp -X "$notes" "$tmp/image/Release Notes.txt"
 fi
 codesign --verify --strict --deep "$tmp/image/Stream SR11.app"
 if [ "$release" = 1 ]; then
@@ -57,13 +64,13 @@ mounted="$mount/Stream SR11.app"
 cmp "$DIR/installer/Read Me First.txt" "$mount/Read Me First.txt"
 codesign --verify --strict --deep "$mounted"
 if [ "$release" = 1 ]; then
-    cmp "$ROOT/docs/release-notes-0.3.1.md" "$mount/Release Notes.txt"
+    cmp "$notes" "$mount/Release Notes.txt"
     py="$mounted/Contents/Resources/python/bin/python3"
     for bin in "$mounted/Contents/MacOS/StreamSR11" "$mounted/Contents/MacOS/sr11-search" "$py"; do
         lipo -verify_arch arm64 "$bin"
     done
     "$DIR/vendor/python/bin/python3" -I -B tools/check_release.py "$APP" "$mounted"
-    "$py" -I -B - "$mounted" <<'PY'
+    "$py" -I -B - "$mounted" "$version" <<'PY'
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(sys.argv[1]) / "Contents/Resources/backend"))
@@ -81,7 +88,7 @@ except DlnaError:
     pass
 else:
     raise SystemExit("The bundled XML parser accepted a document type")
-if __version__ != "0.3.1" or metadata.VERSION != __version__:
+if __version__ != sys.argv[2] or metadata.VERSION != __version__:
     raise SystemExit("Backend version mismatch")
 PY
     "$py" -I -B tools/validate_search_bundle.py "$mounted" > "$tmp/validation.json"

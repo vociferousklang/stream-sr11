@@ -60,7 +60,21 @@ if [ "$SEARCH" = 1 ]; then
         --target-dir "$ROOT/rust/search/target"
     cp "$ROOT/rust/search/target/aarch64-apple-darwin/release/sr11-search" "$APP/Contents/MacOS/"
     lipo -verify_arch arm64 "$APP/Contents/MacOS/sr11-search"
+    RUSTC_VERSION="$(rustc --version | cut -d' ' -f2)"
+    grep -qF "| Rust $RUSTC_VERSION |" "$ROOT/THIRD_PARTY_NOTICES.md" || {
+        echo "THIRD_PARTY_NOTICES.md must name Rust $RUSTC_VERSION, the compiler used for this build." >&2
+        exit 1
+    }
     codesign --force --sign - "$APP/Contents/MacOS/sr11-search"
+    # The helper contains Rust's standard library. Ship the notice from the
+    # exact toolchain that compiled it (rustup's rust-docs component).
+    RUST_NOTICE="$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html"
+    [ -f "$RUST_NOTICE" ] || {
+        echo "Missing the Rust standard library notice. Run: rustup component add rust-docs" >&2
+        exit 1
+    }
+    mkdir -p "$APP/Contents/Resources/licenses"
+    cp "$RUST_NOTICE" "$APP/Contents/Resources/licenses/Rust-std-COPYRIGHT.html"
 fi
 
 if [ "${STREAMSR11_RUST_DECODER:-0}" = 1 ]; then
@@ -88,7 +102,7 @@ fi
 if [ "${STREAMSR11_RUST_PLAYBACK:-0}" = 1 ]; then
     echo "== Optional Rust LOCAL playback observer =="
     CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=~"$'\x1f'"--remap-path-prefix=$ROOT=." \
-        cargo build --locked --release --manifest-path "$ROOT/rust/playback-bridge/Cargo.toml" \
+        cargo build --offline --locked --release --manifest-path "$ROOT/rust/playback-bridge/Cargo.toml" \
         --target-dir "$ROOT/rust/playback-bridge/target"
     mkdir -p "$APP/Contents/Frameworks"
     DYLIB="libsr11_playback_bridge.dylib"

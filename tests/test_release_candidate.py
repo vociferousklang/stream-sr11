@@ -77,7 +77,7 @@ class ReleaseTests(unittest.TestCase):
             shutil.copyfile(check.ROOT / "macos/Info.plist", contents / "Info.plist")
             for name in ("MacOS/StreamSR11", "MacOS/sr11-search", "Resources/LICENSE",
                          "Resources/licenses/THIRD_PARTY_NOTICES.md", "Resources/licenses/defusedxml-LICENSE.txt",
-                         "Resources/python/bin/python3"):
+                         "Resources/licenses/Rust-std-COPYRIGHT.html", "Resources/python/bin/python3"):
                 (contents / name).parent.mkdir(parents=True, exist_ok=True)
                 (contents / name).write_bytes(b"fixture")
             shutil.copytree(app, mounted)
@@ -95,6 +95,12 @@ class ReleaseTests(unittest.TestCase):
             files.pop(next(iter(files)))
             with self.assertRaises(ValueError):
                 release_source.verify(path, files)
+
+    def test_release_number_is_typed_once(self):
+        # Only streamsr11/__init__.py and macos/Info.plist name the release.
+        for file in ("macos/make_installer.sh", "tools/check_release.py"):
+            text = (check.ROOT / file).read_text(encoding="utf-8")
+            self.assertNotIn(__version__, text, file)
 
     def test_script_syntax(self):
         for file in ("Prepare-0.3.1.command", "macos/build_app.sh",

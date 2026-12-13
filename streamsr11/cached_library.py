@@ -1194,14 +1194,20 @@ class CachedLibrary:
                             self._album_display_map(), self._search_tracks(),
                         )
                     native = self._ranker.search(parsed, scope, offset, limit)
-                except (OSError, ValueError):
+                except (OSError, ValueError) as exc:
                     # Discard the whole reply. Never combine pages from different engines.
+                    said = list(getattr(exc, "__notes__", ()))
                     if self._ranker is not None:
-                        self._ranker.close()
+                        if self._ranker.close():
+                            said.append("search helper said: " + self._ranker.diagnostic)
                         self._ranker = None
                     self._rust_search = False
+                    # Name the cause, never the query. The messages are fixed
+                    # strings, and the notes hold the helper's own stderr.
+                    cause = "; ".join([f"{type(exc).__name__}: {exc}", *said])
                     logging.getLogger(__name__).warning(
-                        "Rust search unavailable. Using Python for this library session."
+                        "Rust search unavailable (%s). Using Python for this library session.",
+                        cause,
                     )
 
             if native is None:

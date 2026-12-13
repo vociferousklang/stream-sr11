@@ -165,6 +165,28 @@ class NativeSearchTests(unittest.TestCase):
         self.assertIsNotNone(self.native._search_index)
         self.assertIsNone(self.native._ranker)
 
+    def test_helper_error_is_logged_without_the_query(self):
+        self.require_binary()
+        with patch.object(rust_search, "_VERSION", 1), \
+                self.assertLogs("streamsr11.cached_library", level="WARNING") as log:
+            self.native.search("secret words")
+        [line] = log.output
+        # The helper rejects the old format and says why on stderr.
+        self.assertIn("search helper said:", line)
+        self.assertIn("InvalidData", line)
+        self.assertNotIn("secret", line)
+
+    def test_close_reads_stderr_once_and_caps_it(self):
+        self.require_binary()
+        self.native.search("blue")
+        ranker = self.native._ranker
+        process = ranker.process
+        self.assertEqual(ranker.close(), "")  # A clean stop writes nothing.
+        self.assertTrue(process.stderr.closed)
+        self.assertIsNone(ranker.process)
+        self.assertEqual(ranker.close(), "")
+        self.native._ranker = None
+
     def test_reject_oversized_index_without_starting_helper(self):
         with patch.object(rust_search, "_MAX_INDEX", 16), \
                 patch.object(rust_search.subprocess, "Popen", side_effect=AssertionError), \

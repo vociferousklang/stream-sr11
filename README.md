@@ -186,7 +186,7 @@ See [Architecture](docs/architecture.md) for component responsibilities and the 
 
 ## Building from source
 
-Use an Apple silicon Mac with Xcode installed and opened at least once. The default build also needs Rust and Cargo with the `aarch64-apple-darwin` target. From the repository root, fetch the bundled Python runtime, XML parser and artwork dependencies (approximately 29 MB). The script verifies pinned SHA-256 fingerprints and keeps its installation inside the project.
+Use an Apple silicon Mac with Xcode installed and opened at least once. The default build also needs Rust and Cargo with the `aarch64-apple-darwin` target and the `rust-docs` component, which rustup installs by default and which supplies the Rust licence notice bundled with the app. When you change Rust version, update the Rust row in `THIRD_PARTY_NOTICES.md`; the build stops if they differ. From the repository root, fetch the bundled Python runtime, XML parser and artwork dependencies (approximately 29 MB). The script verifies pinned SHA-256 fingerprints and keeps its installation inside the project.
 
 ```bash
 macos/fetch_python.sh

@@ -37,6 +37,7 @@ class _Message:
 
 
 _VERSION = 2
+_MAX_DIAGNOSTIC = 1000
 _MAX_INDEX = 64 << 20
 _MAX_ROWS = 500_000
 _TRACK = struct.Struct(">5I")
@@ -101,20 +102,24 @@ class Ranker:
     def __init__(self, albums, artists, genres, display, rows):
         buffers, self.entries = serialize(albums, artists, genres, display, rows)
         self.process = None
+        self.diagnostic = ""
         self.sock, child = socket.socketpair()
         try:
             with child:
                 self.process = subprocess.Popen(
                     [str(BUNDLED if bundled() else DEVELOPMENT)],
-                    stdin=child, stdout=child, stderr=subprocess.DEVNULL, env={},
+                    # The helper writes to stderr only when it stops, so the
+                    # pipe cannot fill while it runs. close() reads it.
+                    stdin=child, stdout=child, stderr=subprocess.PIPE, env={},
                 )
             self.sock.settimeout(3.0)
             for data in buffers:
                 self.sock.sendall(data)
             if self._read(4, time.monotonic() + 3.0) != _U32.pack(_VERSION):
                 raise ValueError("search version mismatch")
-        except BaseException:
-            self.close()
+        except BaseException as exc:
+            if self.close():
+                exc.add_note("search helper said: " + self.diagnostic)
             raise
 
     def _read(self, size, deadline):
@@ -160,11 +165,19 @@ class Ranker:
         return results
 
     def close(self):
+        """Stop the helper. Return what it wrote to stderr, as one short line."""
         self.sock.close()
-        if self.process is not None:
+        process, self.process = self.process, None
+        if process is not None:
             try:
-                self.process.wait(timeout=0.2)
+                process.wait(timeout=0.2)
             except subprocess.TimeoutExpired:
-                self.process.kill()
-                self.process.wait()
-            self.process = None
+                process.kill()
+                process.wait()
+            # The helper has exited, so this read ends at once.
+            with process.stderr:
+                raw = process.stderr.read(4 * _MAX_DIAGNOSTIC)
+            text = " ".join(raw.decode("utf-8", "replace").split())
+            if text:
+                self.diagnostic = text[:_MAX_DIAGNOSTIC]
+        return self.diagnostic

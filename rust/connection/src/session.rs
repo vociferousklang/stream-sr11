@@ -176,6 +176,12 @@ impl Session {
 
     pub(super) fn drain(&mut self, timeout: Duration) -> Drain {
         let deadline = Instant::now() + timeout;
+        // macOS rejects SO_RCVTIMEO with EINVAL once both directions are
+        // closed. Set the whole grace period before half-closing, so every
+        // read stays bounded even when a later, shorter update is refused.
+        if let Err(e) = self.stream.set_read_timeout(Some(timeout)) {
+            return Drain::Failed(classify(e));
+        }
         if let Err(e) = self.stream.shutdown(Shutdown::Write) {
             return Drain::Failed(classify(e));
         }
@@ -185,8 +191,12 @@ impl Session {
             if left.is_zero() {
                 return Drain::TimedOut;
             }
-            if let Err(e) = self.stream.set_read_timeout(Some(left)) {
-                return Drain::Failed(classify(e));
+            match self.stream.set_read_timeout(Some(left)) {
+                Ok(()) => {}
+                // The peer has closed as well, so reads return at once and
+                // the earlier bound still applies.
+                Err(e) if e.kind() == io::ErrorKind::InvalidInput => {}
+                Err(e) => return Drain::Failed(classify(e)),
             }
             match self.stream.read(&mut buf) {
                 Ok(0) => {
