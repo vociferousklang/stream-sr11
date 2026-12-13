@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.3 — Release candidate
+## 0.3.3 — 2026-12-13
 
 - Restart a library scan once after a dropped connection or read timeout. Allow cancellation while reconnecting.
 - Wait for fresh track information after reconnecting before updating the queue. Exclude time offline when checking whether the final song has finished.
