@@ -11,10 +11,8 @@ from .library import (
     BrowseContext, PageResult, PaginationDiagnostics, PaginationResult, Track,
     parse_album_row, parse_artist_row, parse_genre_row, parse_track_row,
 )
-from .rust_decoder import new_decoder
-from .protocol import Frame, IDENTIFY, OBSERVED_SR11_IDENTITY, ProtocolError
-from .playback import progress_ms
-from .rust_playback import new_playback
+from .protocol import Frame, FrameDecoder, IDENTIFY, OBSERVED_SR11_IDENTITY, ProtocolError
+from .playback import PlaybackState, progress_ms
 from .selection import (
     SELECTORS, SelectionEvidence, SelectionMismatchError, SelectionSource, SelectionTarget,
     SelectionTimings, _TARGET_TOKEN,
@@ -120,8 +118,8 @@ class LocalSession:
         # Optional read-side hook: observer(command, status, progress_ms) is
         # called for each decoded a202/a103 frame. It is unused by the CLI.
         self.frame_observer = None
-        self.playback = new_playback()
-        self.decoder = new_decoder(self.playback)
+        self.playback = PlaybackState()
+        self.decoder = FrameDecoder()
 
     @property
     def control_uncertain(self):
@@ -150,9 +148,8 @@ class LocalSession:
         self.frames_sent = 0
         self.connection_seconds = None
         self.identity_seconds = None
-        self.playback.close()
-        self.playback = new_playback()
-        self.decoder = new_decoder(self.playback)
+        self.playback = PlaybackState()
+        self.decoder = FrameDecoder()
         self.pending.clear()
         self._album_listing = None
         connection_start = time.monotonic()
@@ -178,7 +175,6 @@ class LocalSession:
             raise
 
     def _reset_session_state(self):
-        self.playback.close()
         self.sock = None
         self.identified = False
         self.identity = None
@@ -308,16 +304,14 @@ class LocalSession:
 
     def _observe(self, frame):
         command = frame.command.lower()
-        change = (self.playback.take_change(frame)
-                  if command in ("a103", "a202") and self.playback.staged else None)
         if command == 'a202':
             status = parse_status(frame.payload)
-            self.playback.observe_status(frame.payload, status, change)
+            self.playback.update_status(status)
             observer = self.frame_observer
             if observer is not None:
                 observer('a202', status, None)
         elif command == 'a103':
-            value = self.playback.observe_progress(frame.payload, change)
+            value = self.playback.observe_progress(frame.payload)
             observer = self.frame_observer
             if observer is not None:
                 observer('a103', None, value)

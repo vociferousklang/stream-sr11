@@ -2,8 +2,7 @@
 import ipaddress
 import socket
 import time
-from .rust_decoder import new_decoder
-from .protocol import IDENTIFY, OBSERVED_SR11_IDENTITY
+from .protocol import FrameDecoder, IDENTIFY, OBSERVED_SR11_IDENTITY
 
 TCP_PORT = 12100
 _LOCAL = tuple(ipaddress.IPv4Network(n) for n in (
@@ -27,7 +26,7 @@ def identify(host, *, timeout=5.0, port=TCP_PORT):
     if not 0 < timeout <= 60:
         raise ValueError('Timeout must be between 0 and 60 seconds')
     deadline = time.monotonic() + timeout
-    decoder = new_decoder()
+    decoder = FrameDecoder()
     observed = []
     with socket.create_connection((host, port), timeout=timeout) as sock:
         def remaining():

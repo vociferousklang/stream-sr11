@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Remove the switched-off Rust connection, decoder, playback and DLNA experiments and their build options. The Rust search helper and its Python fallback are unchanged.
+
 ## 0.3.4 — 2026-12-13
 
 - Show waveform covers in 12 colour palettes when album or track artwork is missing. The title and artist determine the design.

@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from .attached import AttachedObservationSession
-from . import rust_connection
 from .connection import ConnectionSupervisor
 from .coordinator import CommandCoordinator, CommandState
 from .observation import PlaybackObservationStore
@@ -72,7 +71,7 @@ class _BorrowedSessionLease:
         state = self._supervisor.snapshot()
         if not state.connected or not getattr(self._session, 'identified', False):
             raise ConnectionError('attached session is no longer usable')
-        if not rust_connection.current(state, self._state.generation):
+        if not state.is_current_generation(self._state.generation):
             raise ConnectionError('attached session generation changed')
         return state
 
@@ -227,7 +226,7 @@ class SharedSessionCommand:
             state = self.supervisor.snapshot()
             if not state.connected or not self.supervisor.is_attached:
                 raise SharedSessionError('attached supervisor ownership was released')
-            if not rust_connection.current(state, self._generation):
+            if not state.is_current_generation(self._generation):
                 raise SharedSessionError('connection generation changed during suspension')
             self._reader_thread = None
             self._reader_cancel = None
@@ -252,7 +251,7 @@ class SharedSessionCommand:
             state = self.supervisor.snapshot()
             if not state.connected or not self.supervisor.is_attached:
                 raise SharedSessionError('attached supervisor ownership was released')
-            if not rust_connection.current(state, self._generation):
+            if not state.is_current_generation(self._generation):
                 raise SharedSessionError('connection generation changed before resume')
             cancel = threading.Event()
 
@@ -295,7 +294,7 @@ class SharedSessionCommand:
                     return
                 state = self.supervisor.snapshot()
                 if (not state.connected or not self.supervisor.is_attached
-                        or not rust_connection.current(state, generation)):
+                        or not state.is_current_generation(generation)):
                     return
                 self._observation_renewals += 1
         except BaseException as exc:
@@ -364,7 +363,7 @@ class SharedSessionCommand:
                 raise SharedSessionError('attached session is no longer usable')
             state = self.supervisor.snapshot()
             if (not state.connected or not self.supervisor.is_attached
-                    or not rust_connection.current(state, self._generation)):
+                    or not state.is_current_generation(self._generation)):
                 raise SharedSessionError('attached session is no longer current')
             if cancel is not None and cancel.is_set():
                 raise SharedSessionCancelled('cancelled before shared-session read')
@@ -393,7 +392,7 @@ class SharedSessionCommand:
                 raise SharedSessionError('attached session is no longer usable')
             state = self.supervisor.snapshot()
             if (not state.connected or not self.supervisor.is_attached
-                    or not rust_connection.current(state, self._generation)):
+                    or not state.is_current_generation(self._generation)):
                 raise SharedSessionError('attached session is no longer current')
             if cancel is not None and cancel.is_set():
                 raise SharedSessionCancelled('cancelled before shared-session command')
