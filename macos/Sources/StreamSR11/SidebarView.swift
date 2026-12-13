@@ -9,26 +9,18 @@ struct SidebarView: View {
 
     var body: some View {
         List(selection: $model.section) {
-            Label(AppModel.Section.listeningRoom.title,
-                  systemImage: AppModel.Section.listeningRoom.icon)
-                .tag(AppModel.Section.listeningRoom)
-            Label(AppModel.Section.search.title,
-                  systemImage: AppModel.Section.search.icon)
-                .tag(AppModel.Section.search)
+            row(.listeningRoom)
+            row(.search)
             Section("Library") {
                 ForEach(AppModel.Section.librarySections) { section in
-                    Label(section.title, systemImage: section.icon)
-                        .tag(section)
+                    row(section)
                 }
             }
             Section("Home Network") {
-                Label(AppModel.Section.dlna.title,
-                      systemImage: AppModel.Section.dlna.icon)
-                    .tag(AppModel.Section.dlna)
+                row(.dlna)
             }
         }
         .listStyle(.sidebar)
-        .modifier(FrostSidebarSymbols())
         .scrollContentBackground(.hidden)
         .background {
             if palette.usesFrost {
@@ -50,6 +42,29 @@ struct SidebarView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             footer
         }
+    }
+
+    private func row(_ section: AppModel.Section) -> some View {
+        // Use an explicit pair on light glass so that the label stays
+        // readable even when focus moves to search or the detail column.
+        let lightSelection = !palette.isDark && model.section == section
+        return Label {
+            Text(section.title)
+        } icon: {
+            Image(systemName: section.icon)
+                .foregroundStyle(lightSelection ? AnyShapeStyle(.white) : AnyShapeStyle(.themeSecondary))
+        }
+        .foregroundStyle(lightSelection ? AnyShapeStyle(.white) : AnyShapeStyle(.themeText))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if lightSelection {
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(Color(palette.accent.mixed(with: palette.text, amount: 0.32)))
+                    .padding(.horizontal, -6)
+                    .padding(.vertical, -4)
+            }
+        }
+        .tag(section)
     }
 
     private var footer: some View {
@@ -90,26 +105,4 @@ private struct SidebarMaterial: NSViewRepresentable {
     }
 
     func updateNSView(_ view: NSVisualEffectView, context: Context) {}
-}
-
-private struct FrostSidebarSymbols: ViewModifier {
-    @Environment(\.schemePalette) private var palette
-
-    func body(content: Content) -> some View {
-        if palette.usesFrost {
-            content.labelStyle(FrostLabel())
-        } else {
-            content
-        }
-    }
-
-    private struct FrostLabel: LabelStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            Label {
-                configuration.title
-            } icon: {
-                configuration.icon.foregroundStyle(.themeSecondary)
-            }
-        }
-    }
 }
