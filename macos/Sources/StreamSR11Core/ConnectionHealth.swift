@@ -10,7 +10,7 @@ public enum ConnectionHealth: Equatable, Sendable {
     case unchanged
 
     public static let lostMessage =
-        "The SR11 connection was lost. Check that the SR11 is on, then connect again."
+        "Connection lost. Check that your SR11 is on, then choose Reconnect. Music may still be playing."
 
     public static func assess(_ status: ServiceStatusResponse,
                               isConnecting: Bool) -> ConnectionHealth {

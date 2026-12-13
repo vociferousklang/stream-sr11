@@ -592,6 +592,58 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(state["current"]["title"], "A2")
         self.assertEqual(len(self.controller.calls), calls)
 
+    def test_reconnect_waits_for_fresh_identity_before_resync(self):
+        self.queue.play_album(self.album_a)
+        calls = len(self.controller.calls)
+        self.controller.connected = False
+        self.queue._poll()
+        self.controller.connected = True
+        self.controller.current = None
+        self.queue._poll()
+        stale = self.controller.now_playing()
+        stale.track_id = self.tracks_b[0]["device_track_id"]
+        stale.track_freshness = "stale"
+        with patch.object(self.controller, "now_playing", return_value=stale):
+            self.queue._poll()
+        self.assertTrue(self.queue.snapshot()["active"])
+        self.controller.current = self.tracks_a[2]["device_track_id"]
+        self.queue._poll()
+        state = self.queue.snapshot()
+        self.assertTrue(state["active"])
+        self.assertEqual(state["current"]["title"], "A3")
+        self.assertEqual(len(self.controller.calls), calls)
+        self.assertEqual(self.controller.pause_calls, 0)
+
+    def test_stale_first_report_cannot_detach_on_reconnect(self):
+        self.queue.play_album(self.album_a)
+        self.controller.connected = False
+        self.queue._poll()
+        self.controller.connected = True
+        stale = self.controller.now_playing()
+        stale.track_id = self.tracks_b[0]["device_track_id"]
+        stale.track_freshness = "stale"
+        with patch.object(self.controller, "now_playing", return_value=stale):
+            self.queue._poll()
+        self.assertFalse(self.queue.snapshot()["detached"])
+        self.controller.current = stale.track_id
+        self.queue._poll()
+        self.assertTrue(self.queue.snapshot()["detached"])
+
+    def test_disconnected_time_does_not_finish_the_queue(self):
+        self.queue.add_track(self.tracks_a[0]["device_track_id"])
+        self.queue.play_entry(self.queue.snapshot()["entries"][0]["entry_id"])
+        self.controller.state = 1
+        self.controller.progress_ms = 95000
+        self.controller.duration_ms = 100000
+        self.queue._poll()
+        self.queue._state.finish_watch_since = self.queue._monotonic() - 11
+        self.controller.connected = False
+        self.queue._poll()
+        self.controller.connected = True
+        self.queue._poll()
+        self.assertTrue(self.queue.snapshot()["active"])
+        self.assertFalse(self.queue.snapshot()["completed"])
+
     def test_shuffled_managed_queue_relinquishes_on_ambiguous_change(self):
         self.queue.play_album(self.album_a)
         self.queue.set_shuffle(True)

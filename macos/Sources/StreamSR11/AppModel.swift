@@ -1320,14 +1320,15 @@ final class AppModel: ObservableObject {
     func refreshQueue() async {
         guard let api else { return }
         let session = backendSession
+        let requestID = connectionRequestID
         do {
             let snapshot = try await api.queueSnapshot()
-            guard session == backendSession else { return }
+            guard session == backendSession, requestID == connectionRequestID else { return }
             // Polled every second while the queue is visible or active.
             if queue != snapshot { queue = snapshot }
             if queueMessage != snapshot.message { queueMessage = snapshot.message }
         } catch {
-            guard session == backendSession else { return }
+            guard session == backendSession, requestID == connectionRequestID else { return }
             queueMessage = error.localizedDescription
         }
     }
@@ -1471,6 +1472,7 @@ final class AppModel: ObservableObject {
         let session = backendSession
         let requestID = UUID()
         connectionRequestID = requestID
+        stopPlaybackPolling()
         connectionState = .connecting
         playbackMessage = nil
         do {
@@ -1478,16 +1480,16 @@ final class AppModel: ObservableObject {
             guard session == backendSession,
                   requestID == connectionRequestID else { return }
             serviceStatus = status
-            capabilities = try? await api.capabilities()
+            let latestCapabilities = try? await api.capabilities()
             guard session == backendSession,
                   requestID == connectionRequestID else { return }
+            capabilities = latestCapabilities
             if status.state == "running" {
                 connectionState = status.connected ? .connected : .connecting
                 playbackMessage = status.connected
                     ? "Connected to the SR11. Preparing USB storage readiness…"
                     : "Starting the SR11 observation…"
                 startPlaybackPolling()
-                await refreshNowPlaying()
                 if status.connected {
                     await warmStorage()
                 }
@@ -1508,11 +1510,13 @@ final class AppModel: ObservableObject {
         guard let api, connectionState.isConnected else { return }
         if storageState.isInitialising || storageState.isReady { return }
         let session = backendSession
+        let requestID = connectionRequestID
         storageState = .initialising
         playbackMessage = "Initialising USB storage…"
         do {
             let readiness = try await api.warmStorage()
-            guard session == backendSession else { return }
+            guard session == backendSession, requestID == connectionRequestID,
+                  connectionState.isConnected else { return }
             if readiness.ready {
                 storageState = .ready
                 playbackMessage = "USB storage ready. Playback commands are explicit."
@@ -1523,7 +1527,8 @@ final class AppModel: ObservableObject {
                 playbackMessage = storageState.label
             }
         } catch {
-            guard session == backendSession else { return }
+            guard session == backendSession, requestID == connectionRequestID,
+                  connectionState.isConnected else { return }
             storageState = .unavailable(error.localizedDescription)
             playbackMessage = error.localizedDescription
         }
@@ -2005,9 +2010,10 @@ final class AppModel: ObservableObject {
     func refreshNowPlaying() async {
         guard let api else { return }
         let session = backendSession
+        let requestID = connectionRequestID
         do {
             let now = try await api.nowPlaying()
-            guard session == backendSession else { return }
+            guard session == backendSession, requestID == connectionRequestID else { return }
             // The poll runs every second. Every @Published write re-renders the
             // whole window even when the value is unchanged, so only changed
             // values are published.
@@ -2015,7 +2021,7 @@ final class AppModel: ObservableObject {
             if nowPlaying != stable { nowPlaying = stable }
             playbackProgress.update(now.displayProgressMs)
             if let status = try? await api.serviceStatus(),
-               session == backendSession {
+               session == backendSession, requestID == connectionRequestID {
                 if serviceStatus != status { serviceStatus = status }
                 switch ConnectionHealth.assess(
                     status, isConnecting: connectionState == .connecting,
@@ -2044,7 +2050,7 @@ final class AppModel: ObservableObject {
                 }
             }
             if let report = try? await api.uncertainty(),
-               session == backendSession {
+               session == backendSession, requestID == connectionRequestID {
                 if uncertainty != report { uncertainty = report }
                 if report.available {
                     let blocked = !report.blocking.isEmpty
@@ -2057,12 +2063,14 @@ final class AppModel: ObservableObject {
                 }
                 // An unavailable report never clears uncertainty.
             }
+            guard session == backendSession, requestID == connectionRequestID else { return }
             await refreshNowPlayingTrack(now, api: api, session: session)
+            guard session == backendSession, requestID == connectionRequestID else { return }
             if section == .queue || section == .listeningRoom || queue != nil {
                 await refreshQueue()
             }
         } catch {
-            guard session == backendSession else { return }
+            guard session == backendSession, requestID == connectionRequestID else { return }
             if case .connected = connectionState {
                 playbackMessage = error.localizedDescription
             }
@@ -2072,6 +2080,7 @@ final class AppModel: ObservableObject {
     private func refreshNowPlayingTrack(_ now: NowPlayingResponse,
                                         api: StreamSR11APIClient,
                                         session: UUID) async {
+        let requestID = connectionRequestID
         guard let trackID = now.trackId else {
             if nowPlayingTrack != nil { nowPlayingTrack = nil }
             return
@@ -2088,7 +2097,7 @@ final class AppModel: ObservableObject {
         }
         do {
             let track = try await api.trackByDeviceID(trackID)
-            guard session == backendSession else { return }
+            guard session == backendSession, requestID == connectionRequestID else { return }
             if let current = stats?.generationId,
                track.generationId != current {
                 nowPlayingTrack = nil
@@ -2101,7 +2110,7 @@ final class AppModel: ObservableObject {
                 tracks[index] = track
             }
         } catch {
-            guard session == backendSession else { return }
+            guard session == backendSession, requestID == connectionRequestID else { return }
             nowPlayingTrack = nil
         }
     }

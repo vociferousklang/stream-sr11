@@ -61,7 +61,7 @@ struct ConnectionBanner: View {
                 .controlSize(.small)
             }
             if model.isBackendReady {
-                Button("Connect") {
+                Button("Reconnect") {
                     Task { await model.connect() }
                 }
                 .controlSize(.small)

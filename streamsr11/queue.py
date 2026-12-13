@@ -475,6 +475,7 @@ class PlaybackQueue:
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self._was_connected = False
+        self._awaiting_track = False
         self._shutdown_complete = False
         self._shutdown_error: Optional[str] = None
         self._pending_since: Optional[float] = None
@@ -1642,13 +1643,14 @@ class PlaybackQueue:
             if self._was_connected:
                 self._was_connected = False
                 with self._lock:
+                    self._state.finish_watch_since = None
                     if self._state.active:
                         self._state.message = "disconnected; queue paused"
                         self._save()
             return
         if not self._was_connected:
             self._was_connected = True
-            self._resync()
+            self._awaiting_track = True
             self._sync_uncertainty()
         self._reconcile_uncertainty()
         now = self._safe_now_playing()
@@ -1658,6 +1660,8 @@ class PlaybackQueue:
         if track_id is None:
             return
         if getattr(now, "track_freshness", "fresh") != "fresh":
+            if self._awaiting_track:
+                return
             # Nothing has changed for a while. That is also how the end of the
             # queue looks, so the finish check must still run.
             with self._lock:
@@ -1668,6 +1672,12 @@ class PlaybackQueue:
                     and getattr(now, "progress_ms", None) is not None
                 ):
                     self._check_finish_watchdog(now)
+            return
+        # A new session can report no identity or a cached track first.
+        # Only the first fresh observation establishes the new baseline.
+        if self._awaiting_track:
+            self._resync(now)
+            self._awaiting_track = False
             return
         with self._lock:
             if self._state.pending_entry_id is not None:
@@ -1764,16 +1774,11 @@ class PlaybackQueue:
                 return entry
         return None
 
-    def _resync(self) -> None:
-        now = self._safe_now_playing()
-        if now is None:
-            return
-        track_id = getattr(now, "track_id", None)
+    def _resync(self, now) -> None:
+        track_id = now.track_id
         with self._lock:
             self._state.last_device_track_id = track_id
             self._update_device_snapshot(now)
-            if track_id is None:
-                return
             if not self._state.active:
                 # Restored/inactive queue: never arm or issue a command.
                 self._save()
