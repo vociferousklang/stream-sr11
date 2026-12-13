@@ -41,8 +41,8 @@ struct QueueView: View {
         HStack(alignment: .bottom, spacing: 20) {
             if let current = model.queue?.current {
                 ArtworkImage(
-                    albumID: current.albumId ?? -1,
-                    name: current.album ?? current.title,
+                    albumID: current.albumId,
+                    name: current.album ?? current.title, artist: current.artist,
                     cornerRadius: 10,
                 )
                 .frame(width: 132, height: 132)
@@ -240,8 +240,8 @@ struct QueueView: View {
                 .monospacedDigit()
                 .frame(width: 24, alignment: .trailing)
             ArtworkImage(
-                albumID: entry.albumId ?? -1,
-                name: entry.album ?? entry.title,
+                albumID: entry.albumId,
+                name: entry.album ?? entry.title, artist: entry.artist,
                 cornerRadius: 4,
             )
             .frame(width: 40, height: 40)

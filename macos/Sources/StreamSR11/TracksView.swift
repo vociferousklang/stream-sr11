@@ -34,7 +34,12 @@ struct TracksView: View {
                         FavouriteButton(kind: .track, id: track.id)
                     }
                     .width(28)
-                    TableColumn("Title", value: \.title)
+                    TableColumn("Title") { track in
+                        HStack(spacing: 8) {
+                            TrackArtwork(track: track, side: 24)
+                            Text(track.title).lineLimit(1)
+                        }
+                    }
                     TableColumn("Artist", value: \.artist)
                     TableColumn("Album") { track in
                         Text(track.album ?? "—")

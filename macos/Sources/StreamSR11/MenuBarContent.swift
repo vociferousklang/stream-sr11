@@ -73,16 +73,9 @@ struct MenuBarContent: View {
 
     private var trackRow: some View {
         HStack(spacing: 12) {
-            Group {
-                if let albumID = model.nowPlayingAlbumID {
-                    ArtworkImage(albumID: albumID, name: model.nowPlayingAlbum, cornerRadius: 6)
-                } else {
-                    ArtworkPlaceholder(name: model.nowPlayingTitle)
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                }
-            }
-            .frame(width: 56, height: 56)
-            .accessibilityHidden(true)
+            PlayingArtwork(cornerRadius: 6)
+                .frame(width: 56, height: 56)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(model.nowPlayingTitle)

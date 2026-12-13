@@ -181,7 +181,7 @@ struct ArtworkEnrichmentSheet: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: 16) {
-            ArtworkImage(albumID: album.id, name: album.name, cornerRadius: 10)
+            ArtworkImage(albumID: album.id, name: album.name, artist: album.artist, cornerRadius: 10)
                 .frame(width: 96, height: 96)
             VStack(alignment: .leading, spacing: 5) {
                 Text("Artwork for \(album.name)")

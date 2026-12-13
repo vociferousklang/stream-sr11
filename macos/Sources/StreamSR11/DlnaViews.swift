@@ -112,7 +112,7 @@ struct DlnaListView: View {
     private var header: some View {
         if place.isAlbum {
             HStack(alignment: .bottom, spacing: 24) {
-                DlnaArtwork(key: place.art, name: place.title)
+                DlnaArtwork(key: place.art, name: place.title, artist: place.subtitle)
                     .frame(width: 200, height: 200)
                 VStack(alignment: .leading, spacing: 8) {
                     Text(place.title)
@@ -197,7 +197,7 @@ struct DlnaListView: View {
 
     private func cover(_ folder: DlnaFolder) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            DlnaArtwork(key: folder.art, name: folder.title)
+            DlnaArtwork(key: folder.art, name: folder.title, artist: folder.subtitle)
                 .aspectRatio(1, contentMode: .fit)
             Text(folder.title)
                 .font(.system(size: 13, weight: .semibold))
@@ -376,6 +376,7 @@ private struct DlnaRow: View {
 struct DlnaArtwork: View {
     let key: String?
     let name: String
+    var artist: String? = nil
     var radius = TATheme.cardRadius
 
     @EnvironmentObject private var model: AppModel
@@ -384,7 +385,7 @@ struct DlnaArtwork: View {
     var body: some View {
         // The placeholder sets the size, so a cover that is not square
         // cannot push the page apart.
-        ArtworkPlaceholder(name: name)
+        ArtworkPlaceholder(name: name, artist: artist)
             .overlay {
                 if let image {
                     Image(nsImage: image)
@@ -401,7 +402,9 @@ struct DlnaArtwork: View {
             .task(id: key) {
                 image = nil
                 guard let key else { return }
-                image = await model.dlnaArt(key)
+                let loaded = await model.dlnaArt(key)
+                guard !Task.isCancelled else { return }
+                image = loaded
             }
     }
 }

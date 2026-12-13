@@ -148,8 +148,8 @@ struct MiniPlayerView: View {
 
     private var cover: some View {
         Group {
-            if let albumID = model.nowPlayingAlbumID {
-                ArtworkImage(albumID: albumID, name: model.nowPlayingAlbum, cornerRadius: 10)
+            if model.nowPlayingAlbumID != nil || model.nowPlaying?.trackId != nil || model.nowPlaying?.title != nil {
+                PlayingArtwork(cornerRadius: 10)
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)

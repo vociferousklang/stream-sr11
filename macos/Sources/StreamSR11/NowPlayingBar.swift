@@ -29,12 +29,8 @@ struct NowPlayingBar: View {
 
     private var artwork: some View {
         Group {
-            if let albumID = model.nowPlayingAlbumID {
-                ArtworkImage(
-                    albumID: albumID,
-                    name: model.nowPlayingAlbum,
-                    cornerRadius: 6,
-                )
+            if model.nowPlayingAlbumID != nil || model.nowPlaying?.trackId != nil || model.nowPlaying?.title != nil {
+                PlayingArtwork(cornerRadius: 6)
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: 6, style: .continuous)

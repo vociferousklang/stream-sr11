@@ -240,6 +240,7 @@ struct SearchTrackRow: View {
     var body: some View {
         HStack(spacing: 12) {
             PlayTrackButton(track: track)
+            TrackArtwork(track: track)
             VStack(alignment: .leading, spacing: 2) {
                 Text(track.title)
                     .font(.system(size: 13, weight: .medium))

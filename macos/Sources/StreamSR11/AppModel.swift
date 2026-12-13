@@ -153,7 +153,14 @@ final class AppModel: ObservableObject {
         case idle, looking, nothing
         case found([String])
     }
-    @Published var albums: [AlbumSummary] = []
+    private(set) var albumArtists: [Int: String] = [:]
+    @Published var albums: [AlbumSummary] = [] {
+        didSet {
+            // Use the album artist on compilation covers even when a track
+            // credits a different performer.
+            albumArtists = albums.reduce(into: [:]) { $0[$1.id] = $1.artist }
+        }
+    }
     /// Genre group shown on the Albums page; nil shows every album.
     @Published var albumGenre: String?
     @Published var albumSort: AlbumSort = .name

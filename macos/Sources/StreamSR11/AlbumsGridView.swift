@@ -7,7 +7,7 @@ struct AlbumCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            ArtworkImage(albumID: album.id, name: album.name)
+            ArtworkImage(albumID: album.id, name: album.name, artist: album.artist)
                 .aspectRatio(1, contentMode: .fit)
                 .frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 2) {

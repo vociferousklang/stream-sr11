@@ -34,7 +34,7 @@ struct DlnaPlayerBar: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            DlnaArtwork(key: song?.art, name: song?.album ?? song?.title ?? "", radius: 6)
+            DlnaArtwork(key: song?.art, name: song?.album ?? song?.title ?? "", artist: song?.artist, radius: 6)
                 .frame(width: 46, height: 46)
             details
             Spacer(minLength: 10)

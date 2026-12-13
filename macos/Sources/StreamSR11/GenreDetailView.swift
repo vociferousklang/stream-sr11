@@ -76,6 +76,7 @@ struct GenreDetailView: View {
                 ForEach(Array(tracks.enumerated()), id: \.element.id) { index, track in
                     HStack(spacing: 12) {
                         PlayTrackButton(track: track)
+                        TrackArtwork(track: track)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(track.title)
                                 .font(.system(size: 13, weight: .medium))

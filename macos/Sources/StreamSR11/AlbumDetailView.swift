@@ -53,7 +53,7 @@ struct AlbumDetailView: View {
 
     private var header: some View {
         HStack(alignment: .bottom, spacing: 28) {
-            ArtworkImage(albumID: album.id, name: album.name, cornerRadius: 12)
+            ArtworkImage(albumID: album.id, name: album.name, artist: album.artist, cornerRadius: 12)
                 .frame(width: 260, height: 260)
             VStack(alignment: .leading, spacing: 10) {
                 Text(album.name)
