@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.4 — 2026-12-13
+
+- Show waveform covers in 12 colour palettes when album or track artwork is missing. The title and artist determine the design.
+- Add compact thumbnails to the Tracks table, search results, favourites and listening history.
+- Keep real cover art in preference to generated artwork.
+
+See the [release notes](docs/release-notes-0.3.4.md).
+
 ## 0.3.3 — 2026-12-13
 
 - Restart a library scan once after a dropped connection or read timeout. Allow cancellation while reconnecting.
