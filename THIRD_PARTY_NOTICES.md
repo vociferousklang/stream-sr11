@@ -9,11 +9,12 @@ left out. The full licence texts are in the app, under
 | Python | 3.14.11 | PSF License Agreement | https://www.python.org |
 | Python build and its built-in libraries (OpenSSL, SQLite, libffi, zlib, bzip2, liblzma, expat, libmpdec and others) | python-build-standalone 20261210 | Various permissive licences; OpenSSL is Apache 2.0 | https://github.com/astral-sh/python-build-standalone |
 | Pillow and its image libraries | 13.0.0 | MIT-CMU; libraries under their own permissive licences | https://github.com/python-pillow/Pillow |
+| defusedxml | 0.7.1 | PSF License Version 2 | https://github.com/tiran/defusedxml |
 | Mutagen | 1.48.1 | GPL-2.0-or-later | https://github.com/quodlibet/mutagen |
 
 The exact files and their fingerprints are in `macos/fetch_python.sh`.
 
-Mutagen and Pillow's Python parts are included as readable source code.
+defusedxml, Mutagen and Pillow's Python parts are included as readable source code.
 
 ## Source code
 
@@ -30,6 +31,7 @@ The source of the other parts, for the exact versions in the app:
 | python-build-standalone 20261210 (how Python and its built-in libraries were built) | https://github.com/astral-sh/python-build-standalone/tree/20261210 |
 | Pillow 13.0.0 | https://pypi.org/project/pillow/13.0.0/#files (`pillow-13.0.0.tar.gz`) |
 | Pillow's image libraries (versions listed in Pillow's `.github/dependencies.json`) | https://github.com/python-pillow/Pillow/tree/13.0.0/.github |
+| defusedxml 0.7.1 | https://pypi.org/project/defusedxml/0.7.1/#files (`defusedxml-0.7.1.tar.gz`) |
 | Mutagen 1.48.1 | https://pypi.org/project/mutagen/1.48.1/#files (`mutagen-1.48.1.tar.gz`) |
 
 If any of these links stops working, ask through the project's GitHub page and

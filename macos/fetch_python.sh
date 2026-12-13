@@ -1,5 +1,5 @@
 #!/bin/bash
-# Downloads the Python, Pillow and Mutagen that go inside the app and checks
+# Downloads the Python, defusedxml, Pillow and Mutagen that go inside the app and checks
 # each against its published fingerprint. Everything stays in macos/vendor;
 # the Mac's own Python is not used or changed.
 #
@@ -21,6 +21,10 @@ PILLOW_SHA256="d9b0a2bee3f3e03e9f29057aedb807dbf1e1d96ee1b9d0f422d9db6c8583271d"
 MUTAGEN_FILE="mutagen-1.48.1-py3-none-any.whl"
 MUTAGEN_URL="https://files.pythonhosted.org/packages/47/d8/a29e4e3991765e7ce4ed1f7e4074fe1ba9da03e0048639734de60f9cadb9/$MUTAGEN_FILE"
 MUTAGEN_SHA256="4f077fe87d3fc7fba259aa63d8c026b18382ca6a42ef37c61e16f1b1b5b82fe7"
+
+XML_FILE="defusedxml-0.7.1-py2.py3-none-any.whl"
+XML_URL="https://files.pythonhosted.org/packages/07/6c/aa3f2f849e01cb6a001cd8554a88d4c77c5c1a31c95bdf1cf9301e6d9ef4/$XML_FILE"
+XML_SHA256="a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61"
 
 matches() {
     [ "$(shasum -a 256 "$1" | cut -d' ' -f1)" = "$2" ]
@@ -44,13 +48,14 @@ fetch() {
 
 fetch "$PYTHON_FILE" "$PYTHON_URL" "$PYTHON_SHA256"
 fetch "$PILLOW_FILE" "$PILLOW_URL" "$PILLOW_SHA256"
+fetch "$XML_FILE" "$XML_URL" "$XML_SHA256"
 fetch "$MUTAGEN_FILE" "$MUTAGEN_URL" "$MUTAGEN_SHA256"
 
 STAGE="$(mktemp -d "$VENDOR/stage.XXXXXX")"
 tar -xzf "$DOWNLOADS/$PYTHON_FILE" -C "$STAGE"
 (cd "$STAGE" && python/bin/python3 -I -B -m pip install --quiet \
     --disable-pip-version-check --no-index --no-deps --no-compile \
-    "$DOWNLOADS/$PILLOW_FILE" "$DOWNLOADS/$MUTAGEN_FILE")
+    "$DOWNLOADS/$PILLOW_FILE" "$DOWNLOADS/$MUTAGEN_FILE" "$DOWNLOADS/$XML_FILE")
 
 if [ -e "$VENDOR/python" ]; then
     mv "$VENDOR/python" "$STAGE/previous"
@@ -58,4 +63,4 @@ fi
 mv "$STAGE/python" "$VENDOR/python"
 rmdir "$STAGE" 2>/dev/null || true  # kept when it holds the previous copy
 "$VENDOR/python/bin/python3" -I -B -c \
-    'import sys, PIL, mutagen; print("Ready: Python", sys.version.split()[0], "Pillow", PIL.__version__, "Mutagen", mutagen.version_string)'
+    'from defusedxml import ElementTree; import sys, PIL, mutagen; print("Ready: Python", sys.version.split()[0], "Pillow", PIL.__version__, "Mutagen", mutagen.version_string)'

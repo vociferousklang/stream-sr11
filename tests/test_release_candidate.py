@@ -76,7 +76,8 @@ class ReleaseTests(unittest.TestCase):
                 shutil.copyfile(check.ROOT / name, backend / name)
             shutil.copyfile(check.ROOT / "macos/Info.plist", contents / "Info.plist")
             for name in ("MacOS/StreamSR11", "MacOS/sr11-search", "Resources/LICENSE",
-                         "Resources/licenses/THIRD_PARTY_NOTICES.md", "Resources/python/bin/python3"):
+                         "Resources/licenses/THIRD_PARTY_NOTICES.md", "Resources/licenses/defusedxml-LICENSE.txt",
+                         "Resources/python/bin/python3"):
                 (contents / name).parent.mkdir(parents=True, exist_ok=True)
                 (contents / name).write_bytes(b"fixture")
             shutil.copytree(app, mounted)
@@ -96,5 +97,6 @@ class ReleaseTests(unittest.TestCase):
                 release_source.verify(path, files)
 
     def test_script_syntax(self):
-        for file in ("Prepare-0.3.0.command", "macos/build_app.sh", "macos/make_installer.sh"):
+        for file in ("Prepare-0.3.0.command", "macos/build_app.sh",
+                     "macos/fetch_python.sh", "macos/make_installer.sh"):
             subprocess.run(["bash", "-n", str(check.ROOT / file)], check=True)

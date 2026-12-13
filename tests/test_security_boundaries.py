@@ -64,6 +64,25 @@ class SoapTests(unittest.TestCase):
         with self.assertRaises(dlna.DlnaError):
             dlna.parse_dlna_xml(b"<a>\x01</a>")
 
+    def test_entity_declarations_are_rejected_without_retry(self):
+        document = '<!DOCTYPE r [<!ENTITY label "music">]><r>&label;</r>'
+        for encoding in ("utf-8", "utf-16", "utf-16be", "utf-16le"):
+            with self.subTest(encoding=encoding), patch.object(
+                    dlna, "_parse_document", wraps=dlna._parse_document) as parse:
+                with self.assertRaises(dlna.DlnaError):
+                    dlna._xml(document.encode(encoding))
+                parse.assert_called_once()
+
+    def test_repaired_input_still_rejects_entity_declarations(self):
+        with self.assertRaises(dlna.DlnaError):
+            dlna._xml(b'<!DOC\x01TYPE r [<!ENTITY label "music">]><r>&label;</r>')
+
+    def test_valid_namespaces_unicode_and_builtin_escapes(self):
+        data = '<d:r xmlns:d="urn:music">Björk &amp; Co.</d:r>'
+        for xml in (data, data.encode(), data.encode("utf-16")):
+            root = dlna.parse_dlna_xml(xml)
+            self.assertEqual((root.tag, root.text), ("{urn:music}r", "Björk & Co."))
+
     def test_valid_metadata_and_soap(self):
         self.assertEqual(seconds('<res duration="00:03:10.5"/>'), 190.5)
         self.assertEqual(FakePlayer().answer(b"<e><b><GetTransportInfo/></b></e>")[0], 200)

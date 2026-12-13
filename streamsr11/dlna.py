@@ -19,8 +19,11 @@ import threading
 import time
 from typing import Optional
 from urllib.parse import urljoin, urlsplit, urlunsplit
-from xml.etree import ElementTree
+from xml.etree.ElementTree import ParseError
 from xml.sax.saxutils import escape
+
+from defusedxml import ElementTree as SafeXML
+from defusedxml.common import DefusedXmlException
 
 from .client import local_ipv4
 
@@ -141,16 +144,10 @@ def _percent(match):
     return "".join(f"%{byte:02X}" for byte in match[0].encode("utf-8"))
 
 
-class _NoDoctypeBuilder(ElementTree.TreeBuilder):
-    def doctype(self, name, pubid, system):
-        # Reject before parsing the internal subset, regardless of encoding.
-        raise DlnaError("the server's answer could not be read")
-
-
 def _parse_document(data):
-    parser = ElementTree.XMLParser(target=_NoDoctypeBuilder())
-    parser.feed(data)
-    return parser.close()
+    return SafeXML.fromstring(
+        data, forbid_dtd=True, forbid_entities=True, forbid_external=True,
+    )
 
 
 def parse_dlna_xml(data, *, repair_controls=False):
@@ -158,13 +155,13 @@ def parse_dlna_xml(data, *, repair_controls=False):
     try:
         try:
             return _parse_document(data)
-        except ElementTree.ParseError:
+        except ParseError:
             # Some devices include illegal control bytes. The same DTD
             # policy applies to the repaired input.
-            if not repair_controls or not _NOT_XML.search(data):
+            if not repair_controls or not isinstance(data, bytes) or not _NOT_XML.search(data):
                 raise
             return _parse_document(_NOT_XML.sub(b"", data))
-    except (ElementTree.ParseError, ValueError, LookupError) as exc:
+    except (DefusedXmlException, ParseError, ValueError, LookupError) as exc:
         raise DlnaError("the server's answer could not be read") from exc
 
 

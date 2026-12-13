@@ -68,6 +68,19 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(sys.argv[1]) / "Contents/Resources/backend"))
 from streamsr11 import __version__, metadata
+from streamsr11.dlna import DlnaError, parse_dlna_xml
+import defusedxml
+if defusedxml.__version__ != "0.7.1" or not Path(defusedxml.__file__).resolve().is_relative_to(
+        (Path(sys.argv[1]) / "Contents/Resources/python").resolve()):
+    raise SystemExit("Unexpected XML dependency")
+if parse_dlna_xml(b"<title>A &amp; B</title>").text != "A & B":
+    raise SystemExit("DLNA metadata check failed")
+try:
+    parse_dlna_xml("<!DOCTYPE title><title/>".encode("utf-16"))
+except DlnaError:
+    pass
+else:
+    raise SystemExit("The bundled XML parser accepted a document type")
 if __version__ != "0.3.0" or metadata.VERSION != __version__:
     raise SystemExit("Backend version mismatch")
 PY

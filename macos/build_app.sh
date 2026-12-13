@@ -131,6 +131,7 @@ mkdir -p "$NOTICES"
 cp "$ROOT/THIRD_PARTY_NOTICES.md" "$ROOT/licenses/python-components.txt" "$NOTICES/"
 cp "$VENDOR/$LIB/LICENSE.txt" "$NOTICES/Python-LICENSE.txt"
 cp "$VENDOR/$LIB"/site-packages/pillow-*.dist-info/licenses/LICENSE "$NOTICES/Pillow-LICENSE.txt"
+cp "$VENDOR/$LIB"/site-packages/defusedxml-0.7.1.dist-info/LICENSE "$NOTICES/defusedxml-LICENSE.txt"
 cp "$VENDOR/$LIB"/site-packages/mutagen-*.dist-info/licenses/COPYING "$NOTICES/Mutagen-COPYING.txt"
 
 find "$PY" -type f \( -name '*.so' -o -name '*.dylib' -o -path '*/bin/python3.14' \) \

@@ -2,7 +2,7 @@
 
 ## 0.3.0
 
-- Local API responses use configured origins, device discovery listens for group announcements, and DLNA rejects XML document types.
+- Local API responses use configured origins, device discovery listens for group announcements, and DLNA uses defusedxml to reject document types and entity declarations.
 - Global library search uses a local Rust helper with automatic Python fallback.
 - Search stores fewer intermediate matches and releases cached catalogue data on close.
 - Reopening a library after a refresh now shows the current albums and tracks together.

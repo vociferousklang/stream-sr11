@@ -10,7 +10,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "0.3.0"
-BUILD = "10"
+BUILD = "11"
 PRIVATE = re.compile(rb"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|github_pat_[A-Za-z0-9_]{30,}|gh[pousr]_[A-Za-z0-9]{30,}|AKIA[A-Z0-9]{16}")
 FORBIDDEN = {".sqlite", ".sqlite3", ".db", ".pcap", ".pcapng", ".p12", ".mobileprovision",
              ".key", ".apk", ".pem", ".log", ".env"}
@@ -120,7 +120,8 @@ def verify(app, mounted):
     for name in packaged:
         require((backend / name).read_bytes() == (ROOT / name).read_bytes(), "Backend source mismatch")
     for name in ("MacOS/StreamSR11", "MacOS/sr11-search", "Resources/LICENSE",
-                 "Resources/licenses/THIRD_PARTY_NOTICES.md", "Resources/python/bin/python3"):
+                 "Resources/licenses/THIRD_PARTY_NOTICES.md", "Resources/licenses/defusedxml-LICENSE.txt",
+                 "Resources/python/bin/python3"):
         require((contents / name).is_file(), "Required file missing")
     require(not list((contents / "Frameworks").glob("libsr11_*")), "Experimental bridge present")
     print(f"Verified {len(before)} files and links including {len(packaged)} backend sources.")

@@ -175,7 +175,7 @@ See [Architecture](docs/architecture.md) for component responsibilities and the 
 
 ## Building from source
 
-Use an Apple silicon Mac with Xcode installed and opened at least once. The default build also needs Rust and Cargo with the `aarch64-apple-darwin` target. From the repository root, fetch the bundled Python runtime and artwork dependencies (approximately 29 MB). Downloads are checked against pinned SHA-256 fingerprints; the Mac's own Python installation is not modified.
+Use an Apple silicon Mac with Xcode installed and opened at least once. The default build also needs Rust and Cargo with the `aarch64-apple-darwin` target. From the repository root, fetch the bundled Python runtime, XML parser and artwork dependencies (approximately 29 MB). The script verifies pinned SHA-256 fingerprints and keeps its installation inside the project.
 
 ```bash
 macos/fetch_python.sh
@@ -193,6 +193,8 @@ If you extracted the source archive, initialise a local Git index in its folder 
 To prepare the installer and matching source archive from a clean Git checkout on Apple Silicon, run `bash Prepare-0.3.0.command`. This runs tests and verifies the mounted disk image before exporting it under `dist`.
 
 ## Development and testing
+
+For a standalone Python environment, run `python3 -m pip install -r requirements.txt` inside a virtual environment. The macOS build installs these dependencies automatically when you run `macos/fetch_python.sh`.
 
 The repository includes Python and Swift unit tests and a simulated SR11. Tests do not contact real SR11 hardware.
 
