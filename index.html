@@ -232,7 +232,7 @@ details p{color:var(--soft);padding-left:18px}
     <div class="btns">
      <a class="btn" href="https://github.com/vociferousklang/stream-sr11/releases/latest">Download for macOS</a>
     </div>
-    <p class="small">Free &amp; open source · <a href="https://github.com/vociferousklang/stream-sr11/releases/latest">Version 0.3.3</a><br>Apple silicon · macOS 14 or later · <a href="#install">Installation guide</a></p>
+    <p class="small">Free &amp; open source · <a href="https://github.com/vociferousklang/stream-sr11/releases/latest">Version 0.4.0</a><br>Apple silicon · macOS 14 or later · <a href="#install">Installation guide</a></p>
    </div>
    <div class="stage">
     <img class="shot" src="img/listening-room.webp" width="2000" height="1250" fetchpriority="high" alt="Stream SR11 Listening Room with album artwork, playback controls and the upcoming queue">
@@ -277,8 +277,10 @@ details p{color:var(--soft);padding-left:18px}
     <tr><th scope="row">Playback controls</th><td>Yes</td><td>Yes</td></tr>
     <tr><th scope="row">Listening queue</th><td>Yes</td><td>Yes</td></tr>
     <tr><th scope="row">Unified library search</th><td>Yes</td><td class="no">No</td></tr>
-    <tr><th scope="row">Favourites and history</th><td>Yes</td><td class="no">No</td></tr>
-    <tr><th scope="row">Mini player</th><td>Yes</td><td class="no">No</td></tr>
+    <tr><th scope="row">Favourites</th><td>Yes</td><td>Yes</td></tr>
+    <tr><th scope="row">Listening history</th><td>Yes</td><td class="no">No</td></tr>
+    <tr><th scope="row">Saved playlists</th><td>Yes</td><td class="no">No</td></tr>
+    <tr><th scope="row">Mini player and menu bar</th><td>Yes</td><td>Yes</td></tr>
     <tr><th scope="row">Offline library browsing</th><td>Yes</td><td class="no">No</td></tr>
    </tbody>
   </table>
@@ -370,8 +372,8 @@ details p{color:var(--soft);padding-left:18px}
 <section class="band white" id="latest">
  <div class="wrap">
   <p class="eyebrow">Latest release</p>
-  <h2>What’s new in 0.3.3</h2>
-  <p class="lead">Build 14 automatically retries an interrupted library scan once. If you lose the connection during playback, choose Reconnect. The queue waits for the SR11 to report the current track and picks up there without repeating playback commands.</p>
+  <h2>What’s new in 0.4.0</h2>
+  <p class="lead">Build 16 adds saved playlists for your SR11 drive and favourites for DLNA music. DLNA playback now shows in the mini player and the menu bar. The app also tells you when a new version is published, and opens the download page so you can install it yourself.</p>
   <p><a href="https://github.com/vociferousklang/stream-sr11/releases/latest">Explore the release notes →</a></p>
  </div>
 </section>
@@ -390,7 +392,7 @@ details p{color:var(--soft);padding-left:18px}
      <li>For local playback, close FiiO Control and other apps using the SR11 before connecting</li>
     </ul>
     <h3>Updating an existing installation?</h3>
-    <p>Quit Stream SR11 before replacing it in Applications. Version 0.3.3 keeps your library, preferences and listening history. No catalogue conversion is needed.</p>
+    <p>Quit Stream SR11 before replacing it in Applications. Version 0.4.0 keeps your library, playlists, preferences and listening history. From 0.4.0 on, the app tells you when a newer version is out. No catalogue conversion is needed.</p>
    </div>
    <ol>
     <li><b>Download and install</b>Download the DMG from the <a href="https://github.com/vociferousklang/stream-sr11/releases/latest">official GitHub release</a> and <a href="https://github.com/vociferousklang/stream-sr11#verify-your-download">verify its SHA-256 checksum</a>. Open the disk image, drag Stream SR11 into Applications and launch it from there.</li>
@@ -465,6 +467,7 @@ details p{color:var(--soft);padding-left:18px}
    <div><h3>Early public release</h3><p>Local playback has been tested with one SR11, one Mac and approximately 6,750 tracks. Other firmware versions, larger libraries and network configurations remain untested.</p></div>
    <div><h3>Direct hardware playback</h3><p>Playback remains on the SR11 through your existing DAC or amplifier. Stream SR11 sends commands without processing audio or adjusting volume.</p></div>
    <div><h3>Local by design</h3><p>No accounts, analytics or tracking. Your local library, favourites and history stay on your Mac. DLNA browsing reads lists and covers from your chosen server without saving them or modifying the server.</p></div>
+   <div><h3>New version check</h3><p>When the app opens, it asks GitHub whether a newer version exists. GitHub sees your internet address. You can turn this off in Settings. Nothing is downloaded or installed automatically.</p></div>
    <div><h3>Optional artwork lookup</h3><p>When you request a MusicBrainz cover lookup, artist, album and sometimes track names are sent to MusicBrainz. Covers are retrieved from the Cover Art Archive. These services also receive your internet address.</p></div>
    <div><h3>Your music stays untouched</h3><p>Stream SR11 does not change the SR11’s firmware or the files on your drive.</p></div>
    <div><h3>Support and feedback</h3><p><a href="https://github.com/vociferousklang/stream-sr11/issues">Report an issue on GitHub</a> with steps to reproduce, macOS and SR11 firmware versions, and server software for DLNA issues. Reports are public. Please omit private library and network data.</p></div>
@@ -479,7 +482,7 @@ details p{color:var(--soft);padding-left:18px}
 
 <section class="end">
  <div class="wrap">
-  <div><h2>Ready to listen?</h2><p>Stream SR11 0.3.3 · Free and open source<br>Apple silicon · macOS 14 or later</p></div>
+  <div><h2>Ready to listen?</h2><p>Stream SR11 0.4.0 · Free and open source<br>Apple silicon · macOS 14 or later</p></div>
   <a class="btn" href="https://github.com/vociferousklang/stream-sr11/releases/latest">Download Stream SR11 for macOS</a>
  </div>
 </section>
