@@ -51,6 +51,7 @@ public struct LibraryScanStatus: Codable, Equatable, Sendable {
     public var activity: String {
         if cancelling == true { return "Stopping…" }
         switch phase {
+        case "reconnecting": return "Reconnecting to restart the scan…"
         case "songs":
             if let songs { return "Reading \(Self.number(songs)) songs…" }
             return "Reading songs…"

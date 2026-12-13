@@ -79,6 +79,7 @@ class CatalogueCollection:
     failed_context: Optional[str] = None
     reason: Optional[str] = None
     error: Optional[str] = None
+    transport_interrupted: bool = False
 
     @property
     def complete(self) -> bool:
@@ -413,6 +414,7 @@ class FullCatalogueRefresh:
                 RefreshState.FAILED, contexts, failed_context=label,
                 reason=f"collection failed during {label}",
                 error=f"{type(exc).__name__}: {exc}",
+                transport_interrupted=isinstance(exc, (ConnectionError, TimeoutError)),
             )
         if not isinstance(result, PaginationResult):
             return self._outcome(
@@ -435,12 +437,13 @@ class FullCatalogueRefresh:
             )
             return self._outcome(
                 state, contexts, failed_context=label, reason=reason,
+                transport_interrupted=reason == "timeout",
             )
         return result
 
     @staticmethod
     def _outcome(state, contexts, *, failed_context=None, reason=None,
-                 error=None, duplicate_names=()):
+                 error=None, duplicate_names=(), transport_interrupted=False):
         return CatalogueCollection(
             state=state,
             snapshot=None,
@@ -449,6 +452,7 @@ class FullCatalogueRefresh:
             failed_context=failed_context,
             reason=reason,
             error=error,
+            transport_interrupted=transport_interrupted,
         )
 
     def _current_generation_id(self) -> Optional[int]:

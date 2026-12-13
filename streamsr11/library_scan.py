@@ -16,6 +16,7 @@ import threading
 import time
 from typing import Callable, Optional
 
+from .live_controller import RECONNECT_SETTLE_SECONDS
 from .client import TCP_PORT, local_ipv4
 from .connection import (
     ConnectionSupervisor,
@@ -55,6 +56,10 @@ class ScanError(RuntimeError):
         super().__init__(message)
         self.code = code
         self.detail = detail
+
+
+class _ReadInterrupted(ScanError):
+    """A transport failure during a read, after the SR11 identified itself."""
 
 
 class ScanBusy(RuntimeError):
@@ -253,7 +258,7 @@ class LibraryScanner:
         if status["state"] == "running":
             status.update(
                 progress.snapshot() if progress is not None else
-                {"phase": "connecting", "fraction": 0.0,
+                {"phase": status.get("phase", "connecting"), "fraction": 0.0,
                  "seconds_remaining": None, "songs": None}
             )
             if status.pop("saving", False):
@@ -280,7 +285,7 @@ class LibraryScanner:
                 if task == "address":
                     self._compare(host, cancel)
                 else:
-                    snapshot, duplicates = self._collect(host, cancel)
+                    snapshot, duplicates = self._collect_with_retry(host, cancel)
             finally:
                 self._controller.release_device()
             if cancel.is_set():
@@ -329,10 +334,26 @@ class LibraryScanner:
                 grace_timeout=self._timeout,
             )
 
-    def _collect(self, host, cancel):
+    def _collect_with_retry(self, host, cancel):
+        try:
+            return self._collect(host, cancel)
+        except _ReadInterrupted:
+            # The first session is closed. Keep the device reserved so playback
+            # cannot start between attempts. Never combine two catalogue reads.
+            with self._lock:
+                self._progress = None
+                self._status["phase"] = "reconnecting"
+        if cancel.wait(RECONNECT_SETTLE_SECONDS):
+            raise ScanError("cancelled", "Scan cancelled.")
+        return self._collect(host, cancel, retry=True)
+
+    def _collect(self, host, cancel, *, retry=False):
         with self._connected(host) as session:
             collection = self._read(session, host, cancel)
             if collection.complete and not collection.snapshot.all_songs.rows:
+                if retry:
+                    # Automatic recovery must never replay a drive start.
+                    raise self._no_music()
                 self._open_drive(session)
                 collection = self._read(session, host, cancel)
                 if (collection.complete
@@ -390,7 +411,8 @@ class LibraryScanner:
                 collection.failed_context, collection.reason, collection.error,
             ) if part
         )
-        raise ScanError(
+        error = _ReadInterrupted if collection.transport_interrupted else ScanError
+        raise error(
             "interrupted",
             "The scan stopped before it had read everything. The SR11 may "
             "have lost its connection or still be reading its drive. Wait a "
@@ -404,7 +426,8 @@ class LibraryScanner:
         try:
             total = session.all_songs_page(0).reported_total
         except Exception as exc:
-            raise ScanError(
+            error = _ReadInterrupted if isinstance(exc, (ConnectionError, TimeoutError)) else ScanError
+            raise error(
                 "interrupted",
                 "The connection to your SR11 was lost at the end of the scan. "
                 "Scan again. Your existing library was not changed.",

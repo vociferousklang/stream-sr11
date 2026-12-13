@@ -31,6 +31,12 @@ final class LibraryScanTests: XCTestCase {
         XCTAssertEqual(short.timeLeft, "Less than a minute left")
     }
 
+    func testReconnecting() throws {
+        let retry = try status(#"{"state":"running","phase":"reconnecting","fraction":0}"#)
+        XCTAssertEqual(retry.activity, "Reconnecting to restart the scan…")
+        XCTAssertNil(retry.timeLeft)
+    }
+
     func testFinishedWithRepeatedNames() throws {
         let finished = try status(#"""
         {"state":"finished","unchanged":false,

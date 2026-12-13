@@ -60,7 +60,8 @@ class FakeSR11:
         self.delay = delay
         self.identity = identity
         self.drive_ready = drive_ready
-        self.drop_after = drop_after
+        # Command numbers are cumulative across reconnects.
+        self.drop_points = drop_after if isinstance(drop_after, tuple) else (drop_after,)
         self.grow_after = grow_after
         self.commands = []
         self.open_connections = 0
@@ -97,7 +98,7 @@ class FakeSR11:
                     return
                 for frame in decoder.feed(data):
                     self.commands.append(frame.command)
-                    if len(self.commands) == self.drop_after:
+                    if len(self.commands) in self.drop_points:
                         return
                     if len(self.commands) == self.grow_after:
                         self.tracks.append((9999, "New", "Artist 001",

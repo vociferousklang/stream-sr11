@@ -20,6 +20,7 @@ from streamsr11.library_engine import MusicLibrary
 from streamsr11.library_scan import LibraryScanner, ScanBusy
 from streamsr11.library_store import DeviceProfile
 from streamsr11.live_controller import LivePlaybackController
+from streamsr11.local import LocalSession
 from streamsr11.service import ServiceBusy
 
 
@@ -153,17 +154,66 @@ class FailedScanTests(ScanTestCase):
         with FakeSR11(0) as device:
             self.assert_kept(self.scan(device), "no_music")
 
-    def test_lost_connection(self):
-        with FakeSR11(60, drop_after=30) as device:
-            self.assert_kept(self.scan(device), "interrupted")
+    def test_one_drop_restarts_the_whole_scan_once(self):
+        with FakeSR11(72, drop_after=30) as device:
+            status = self.scan(device)
+            self.assertEqual(status["state"], "finished", status)
+            self.assertEqual(self.library.stats()["track_count"], 72)
+            self.assertEqual(device.commands.count("0599"), 2)
+            self.assertEqual(device.commands[:30], device.commands[30:60])
+            self.assertLessEqual(set(device.commands), LISTING_COMMANDS)
+
+    def test_disconnect_on_final_count_restarts_before_saving(self):
+        with FakeSR11(72) as probe:
+            self.assertEqual(self.scan(probe)["state"], "finished")
+            last = len(probe.commands)
+        with FakeSR11(72, drop_after=last) as device:
+            status = self.scan(device)
+            self.assertEqual(status["state"], "finished", status)
+            self.assertEqual(device.commands, probe.commands * 2)
+
+    def test_page_timeout_restarts_scan(self):
+        request = LocalSession._request
+        timed_out = False
+
+        def timeout_once(session, command, *args, **kwargs):
+            nonlocal timed_out
+            if command == "0401" and not timed_out:
+                timed_out = True
+                raise TimeoutError()
+            return request(session, command, *args, **kwargs)
+
+        with FakeSR11(72) as device, mock.patch.object(LocalSession, "_request", timeout_once):
+            status = self.scan(device)
+            self.assertTrue(timed_out)
+            self.assertEqual(status["state"], "finished", status)
+            self.assertEqual(device.commands.count("0599"), 2)
+
+    def test_cancel_during_reconnect_releases_device_without_retry(self):
+        with FakeSR11(72, drop_after=30) as device:
+            scanner = self.scanner(device)
+            with mock.patch("streamsr11.library_scan.RECONNECT_SETTLE_SECONDS", 30):
+                scanner.start("127.0.0.1")
+                deadline = time.monotonic() + 5
+                while scanner.status().get("phase") != "reconnecting":
+                    if time.monotonic() > deadline:
+                        self.fail(scanner.status())
+                    time.sleep(0.01)
+                self.assertIsNone(scanner.status()["seconds_remaining"])
+                self.assertEqual(self.library.stats(), self.before)
+                with self.assertRaises(ServiceBusy):
+                    self.controller.reserve_device()
+                scanner.cancel()
+            self.assert_kept(self.finish(scanner, timeout=2), "cancelled")
+            self.assertEqual(device.commands.count("0599"), 1)
 
     def test_retry_after_disconnect_publishes_new_library_without_restart(self):
-        with FakeSR11(72, drop_after=30) as device:
+        with FakeSR11(72, drop_after=(30, 60)) as device:
             scanner = self.scanner(device)
             scanner.start("127.0.0.1")
             self.assert_kept(self.finish(scanner), "interrupted")
 
-            device.drop_after = None
+            self.assertEqual(device.commands.count("0599"), 2)
             scanner.start("127.0.0.1")
             status = self.finish(scanner)
             self.assertEqual(status["state"], "finished", status)
@@ -175,6 +225,7 @@ class FailedScanTests(ScanTestCase):
             self.assertIn(
                 self.scan(device)["code"], ("changing", "interrupted"),
             )
+        self.assertEqual(device.commands.count("0599"), 1)
         self.assertEqual(self.library.stats(), self.before)
 
     def test_song_added_after_everything_else_was_read(self):

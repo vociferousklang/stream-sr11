@@ -136,7 +136,7 @@ Keep Stream SR11 open and your Mac awake so the DLNA queue can advance. Return t
 
 - One SR11 library is retained at a time.
 - Albums with identical names are grouped together because the SR11 does not distinguish them.
-- A scan stops if the device fails to respond to a request in time. Your existing library is retained; retry the scan.
+- If the connection drops or a library request times out during a scan, Stream SR11 reconnects once and restarts the scan from the beginning. You can cancel while it reconnects. Your saved library stays in place until a complete scan succeeds.
 - Cover artwork lookups may be slow when the metadata provider is busy.
 - Audio is not played through the Mac; the application does not control volume.
 
