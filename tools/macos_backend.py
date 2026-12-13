@@ -42,6 +42,11 @@ from streamsr11.song_details import (  # noqa: E402
     SongDetailsRecorder,
     SongDetailsStore,
 )
+from streamsr11.playlists import (  # noqa: E402
+    PlaylistError,
+    PlaylistStore,
+    Playlists,
+)
 from streamsr11.user_library import (  # noqa: E402
     PlayRecorder,
     UserLibrary,
@@ -223,6 +228,14 @@ def main(argv=None):
         user_library = UserLibrary(
             library=library, store=user_store, recorder=recorder,
         )
+    playlists = None
+    try:
+        playlists = Playlists(
+            library=library, store=PlaylistStore(folder.playlists_db).open(),
+        )
+    except PlaylistError as exc:
+        # Everything else keeps working without saved playlists.
+        print(json.dumps({"warning": str(exc)}), file=sys.stderr, flush=True)
     dlna = None if offline_only else DlnaBrowser()
     shadow = None
     if args.dlna_shadow and dlna is not None:
@@ -246,6 +259,7 @@ def main(argv=None):
         scanner=None if offline_only else scanner,
         finder=None if offline_only else DeviceFinder(),
         dlna=dlna,
+        playlists=playlists,
         dlna_player=None if dlna is None else DlnaPlayer(dlna, shadow=shadow),
     )
     stop = threading.Event()
@@ -294,6 +308,8 @@ def main(argv=None):
             details_recorder.close()
         if user_library is not None:
             user_library.close()
+        if playlists is not None:
+            playlists.close()
         scan_stopped = scanner.close()
         try:
             # Allow an in-flight queue selection to finish instead of

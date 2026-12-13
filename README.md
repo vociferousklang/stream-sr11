@@ -48,6 +48,7 @@ Developed independently of FiiO. See [Independence and trademarks](#independence
 | Favourites | Yes | Yes |
 | Listening history | Yes | No |
 | Mini player and menu bar | Yes | Yes |
+| Saved playlists | Yes | No |
 | Offline library browsing | Yes | No |
 
 DLNA has been tested with MiniDLNA and FLAC files on one SR11. See [known limitations](#known-limitations) for compatibility and playback details.
@@ -56,6 +57,7 @@ DLNA has been tested with MiniDLNA and FLAC files on one SR11. See [known limita
 
 - **Listening Room** — Choose from five themes, including Album Art, which adapts to the current cover. Control playback from the floating mini player or the macOS menu bar.
 - **Queue** — Play, pause, skip or seek. Drag tracks to change their order, save favourites and revisit recently played music.
+- **Playlists** — Save albums and songs to playlists on this Mac. Rename them, drag songs into order and play a playlist through the queue. Playlists keep their songs after a new scan.
 - **Audio information** — See duration, sample rate, bit depth and PCM or DSD format as the SR11 reports them. Album summaries describe the source files. The app doesn’t measure the digital output.
 - **Artwork** — Look up missing covers on demand through MusicBrainz and the Cover Art Archive. See [privacy and local data](#privacy-and-local-data).
 
@@ -140,6 +142,7 @@ Keep Stream SR11 open and your Mac awake so the DLNA queue can advance. Return t
 - If the connection drops or a library request times out during a scan, Stream SR11 reconnects once and restarts the scan from the beginning. You can cancel while it reconnects. Your saved library stays in place until a complete scan succeeds.
 - Cover artwork lookups may be slow when the metadata provider is busy.
 - Audio is not played through the Mac; the application does not control volume.
+- A playlist plays through the play queue. When a song ends by itself, the SR11 may continue in its own song order; the queue then shows Detached. Saved playlists hold songs from the SR11's drive only, not DLNA songs.
 
 ### DLNA
 
@@ -159,7 +162,7 @@ Earlier releases introduced DLNA discovery and playback, expanded appearance the
 
 ## Privacy and local data
 
-- The library, favourites, listening history and playback safety log are stored under `~/Library/Application Support/Stream SR11`.
+- The library, favourites, playlists, listening history and playback safety log are stored under `~/Library/Application Support/Stream SR11`.
 - The application communicates directly with the SR11 on your local network. It has no accounts, analytics or tracking.
 - In DLNA mode the application discovers servers and reads lists and covers from the selected server without modifying it or saving what it reads. The SR11 fetches the selected music directly from the server; the Mac sends the track address.
 - MusicBrainz artwork retrieval is initiated only on request. Artist, album and sometimes track names are sent to MusicBrainz, with images retrieved from the Cover Art Archive. These services also receive your internet address.

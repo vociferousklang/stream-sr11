@@ -26,6 +26,8 @@ struct SectionRootView: View {
                 GenresView()
             case .queue:
                 QueueView()
+            case .playlists:
+                PlaylistsView()
             case .dlna:
                 DlnaServersView()
             }

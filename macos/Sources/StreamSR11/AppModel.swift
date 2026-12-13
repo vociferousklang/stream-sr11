@@ -7,7 +7,7 @@ import StreamSR11Core
 @MainActor
 final class AppModel: ObservableObject {
     enum Section: String, CaseIterable, Identifiable {
-        case listeningRoom, search, overview, favourites, recentlyPlayed, albums, artists, tracks, genres, queue, dlna
+        case listeningRoom, search, overview, favourites, recentlyPlayed, albums, artists, tracks, genres, queue, playlists, dlna
 
         var id: String { rawValue }
 
@@ -23,13 +23,16 @@ final class AppModel: ObservableObject {
             case .tracks: return "Tracks"
             case .genres: return "Genres"
             case .queue: return "Play Queue"
+            case .playlists: return "Playlists"
             case .dlna: return "DLNA Servers"
             }
         }
 
         /// Library sections listed under "Library" in the sidebar.
         static var librarySections: [Section] {
-            allCases.filter { $0 != .listeningRoom && $0 != .search && $0 != .dlna }
+            allCases.filter {
+                $0 != .listeningRoom && $0 != .search && $0 != .dlna && $0 != .playlists
+            }
         }
 
         var icon: String {
@@ -44,6 +47,7 @@ final class AppModel: ObservableObject {
             case .tracks: return "music.note.list"
             case .genres: return "guitars"
             case .queue: return "list.bullet"
+            case .playlists: return "music.note.list"
             case .dlna: return "network"
             }
         }
@@ -170,6 +174,12 @@ final class AppModel: ObservableObject {
     @Published var favourites: FavouritesResponse?
     /// Why a DLNA favourite could not be played.
     @Published var dlnaFavouriteMessage: String?
+    /// Saved playlists, by name. Nil until read.
+    @Published var playlists: [PlaylistSummary]?
+    /// Why a playlist could not be read, saved or played.
+    @Published var playlistMessage: String?
+    /// Asks for the New Playlist sheet, with what it starts with.
+    @Published var playlistDraft: PlaylistAddition?
     @Published var playHistory: PlayHistoryResponse?
     /// Why favourites or history could not be read or saved.
     @Published var userLibraryMessage: String?
@@ -373,6 +383,7 @@ final class AppModel: ObservableObject {
         tracksTotal = 0
         searchResults = nil
         favourites = nil
+        playlists = nil
         playHistory = nil
         userLibraryMessage = nil
         health = nil
@@ -456,6 +467,7 @@ final class AppModel: ObservableObject {
         searchResults = nil
         albumGenre = nil
         favourites = nil
+        playlists = nil
         playHistory = nil
         artworkCache.removeAllObjects()
         artworkInFlight.removeAll()
@@ -493,6 +505,7 @@ final class AppModel: ObservableObject {
             self.hostHint = health.hostHint
             await loadSection(section, force: true)
             if section != .favourites { await loadFavourites() }
+            if section != .playlists { await loadPlaylists() }
             await refreshEnrichmentCoverage()
         } catch {
             guard session == backendSession else { return }
@@ -703,6 +716,8 @@ final class AppModel: ObservableObject {
                 }
             case .favourites:
                 await loadFavourites()
+            case .playlists:
+                await loadPlaylists()
             case .recentlyPlayed:
                 await loadPlayHistory()
             case .artists:
@@ -831,6 +846,83 @@ final class AppModel: ObservableObject {
         }
         // The DLNA bar may not be showing on this page.
         dlnaFavouriteMessage = dlnaPlayer.problem
+    }
+
+    // --- saved playlists -------------------------------------------
+
+    func loadPlaylists() async {
+        guard let api else { return }
+        let session = backendSession
+        do {
+            let value = try await api.playlists()
+            guard session == backendSession else { return }
+            playlists = value.playlists
+            playlistMessage = nil
+        } catch {
+            guard session == backendSession else { return }
+            playlistMessage = error.localizedDescription
+        }
+    }
+
+    /// Runs one playlist change; nil when it failed, with the reason shown.
+    @discardableResult
+    func changePlaylist<T>(_ change: (StreamSR11APIClient) async throws -> T) async -> T? {
+        guard let api else { return nil }
+        let session = backendSession
+        do {
+            let value = try await change(api)
+            guard session == backendSession else { return nil }
+            playlistMessage = nil
+            await loadPlaylists()
+            return value
+        } catch {
+            guard session == backendSession else { return nil }
+            playlistMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    func playlist(_ id: Int) async throws -> PlaylistDetail {
+        guard let api else { throw ModelError.backendUnavailable }
+        return try await api.playlist(id)
+    }
+
+    @discardableResult
+    func createPlaylist(named name: String, with addition: PlaylistAddition) async
+        -> PlaylistDetail? {
+        await changePlaylist { try await $0.createPlaylist(name: name, with: addition) }
+    }
+
+    func addToPlaylist(_ playlist: PlaylistSummary, _ addition: PlaylistAddition) async {
+        await changePlaylist { try await $0.addToPlaylist(playlist.id, addition) }
+    }
+
+    /// Opens a playlist's page from anywhere.
+    func openPlaylist(_ playlist: PlaylistSummary) {
+        section = .playlists
+        navigationPath = NavigationPath([playlist])
+    }
+
+    /// Replaces the play queue by the playlist's songs and plays from one.
+    /// Songs not in the current library are left out.
+    func playPlaylist(_ playlist: PlaylistDetail, from entry: Int? = nil) async {
+        let tracks = playlist.playable
+        guard !tracks.isEmpty else {
+            playlistMessage = "None of these songs are in the current library."
+            return
+        }
+        let start = entry.flatMap { playlist.playableIndex(of: $0) } ?? 0
+        await queueCommand { api in
+            let snapshot = try await api.queueReplace(
+                deviceTrackIDs: tracks.map(\.deviceTrackId),
+                expectedGenerationID: tracks.first?.generationId,
+                expectedProfileKey: tracks.first?.deviceProfileKey,
+            )
+            if start > 0, start < snapshot.entries.count {
+                return try await api.queuePlayEntry(entryID: snapshot.entries[start].entryId)
+            }
+            return try await api.queuePlay()
+        }
     }
 
     func loadPlayHistory() async {
@@ -965,6 +1057,7 @@ final class AppModel: ObservableObject {
             self.hostHint = health.hostHint
             await loadSection(section, force: true)
             if section != .favourites { await loadFavourites() }
+            if section != .playlists { await loadPlaylists() }
             await refreshEnrichmentCoverage()
             if case .connected = connectionState {
                 await refreshNowPlaying()

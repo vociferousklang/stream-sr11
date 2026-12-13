@@ -84,6 +84,12 @@ struct TracksView: View {
                         }
                     }
                     .disabled(selection.isEmpty)
+                    AddToPlaylistMenu(addition: PlaylistAddition(
+                        trackIDs: orderedIDs(selection),
+                        label: selection.count == 1
+                            ? selectedTrack(selection)?.title
+                            : "\(selection.count) songs",
+                    ))
                 } primaryAction: { selection in
                     playSelection(selection)
                 }
@@ -132,6 +138,11 @@ struct TracksView: View {
     private func selectedTrack(_ selection: Set<TrackSummary.ID>) -> TrackSummary? {
         guard let id = selection.first else { return nil }
         return model.tracks.first(where: { $0.id == id })
+    }
+
+    /// The chosen songs in the order the table shows them.
+    private func orderedIDs(_ selection: Set<TrackSummary.ID>) -> [Int] {
+        model.tracks.filter { selection.contains($0.id) }.map(\.id)
     }
 
     private func playSelection(_ selection: Set<TrackSummary.ID>) {

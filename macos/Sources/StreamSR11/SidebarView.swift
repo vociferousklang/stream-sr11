@@ -16,6 +16,22 @@ struct SidebarView: View {
                     row(section)
                 }
             }
+            Section("Playlists") {
+                row(.playlists)
+                ForEach(model.playlists ?? []) { playlist in
+                    Button {
+                        model.openPlaylist(playlist)
+                    } label: {
+                        Label(playlist.name, systemImage: "music.note")
+                            .lineLimit(1)
+                            .foregroundStyle(.themeText)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.leading, 12)
+                    .help(playlist.countText)
+                    .contextMenu { PlaylistEditMenu(playlist: playlist) }
+                }
+            }
             Section("Home Network") {
                 row(.dlna)
             }

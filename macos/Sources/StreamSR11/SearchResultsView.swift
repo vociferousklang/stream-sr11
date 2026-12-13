@@ -178,6 +178,7 @@ private struct SearchGroupContent: View {
                     Button("Add Album to Queue") {
                         Task { await model.addAlbumToQueue(album) }
                     }
+                    AddToPlaylistMenu(addition: PlaylistAddition(albumID: album.id, label: album.name))
                     Divider()
                     FavouriteMenuButton(kind: .album, id: album.id)
                 }
@@ -277,6 +278,7 @@ struct SearchTrackRow: View {
             Button("Add to Queue") {
                 Task { await model.addTrackToQueue(track) }
             }
+            AddToPlaylistMenu(addition: PlaylistAddition(trackIDs: [track.id], label: track.title))
             Divider()
             FavouriteMenuButton(kind: .track, id: track.id)
             Button("Go to Artist") { openArtist?() }

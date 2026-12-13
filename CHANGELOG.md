@@ -4,6 +4,7 @@
 
 - Heart songs and albums on DLNA servers. They appear under From DLNA Servers in Favourites and play from there. Favourites for the SR11's drive are unchanged.
 - Show DLNA playback in the mini player and the menu bar, with controls, seeking and a heart for the current song.
+- Add saved playlists. Create, rename and delete them from the sidebar's Playlists section, add albums and songs from their right-click menus, drag songs into order and play a playlist through the queue. They are kept on this Mac and keep their songs after a new scan.
 
 ## 0.3.4 — 2026-12-13
 
