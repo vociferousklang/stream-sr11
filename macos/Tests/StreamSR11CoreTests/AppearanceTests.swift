@@ -126,37 +126,50 @@ final class AppearanceTests: XCTestCase {
         }
     }
 
-    func testFrostIsOptInAndRespectsAccessibility() {
+    func testFrostInAllSchemesRespectsAccessibility() {
         for scheme in AppearanceScheme.allCases {
             for reduce in [true, false] {
                 let p = SchemePalette.make(scheme, reduceTransparency: reduce)
-                if scheme == .neonFrost && !reduce {
+                if !reduce {
                     XCTAssertTrue(p.usesFrost)
                     XCTAssertLessThan(p.surfaceFill.alpha, 1)
                     XCTAssertLessThan(p.playingFill.alpha, 1)
-                    XCTAssertEqual(p.playingFill.blue, p.progressFill.blue)
+                    if scheme == .neonFrost {
+                        XCTAssertEqual(p.playingFill.blue, p.progressFill.blue)
+                    }
+                    XCTAssertGreaterThan(Set(p.frostStops.map(\.red)).count, 1)
                 } else {
                     XCTAssertFalse(p.usesFrost)
                     XCTAssertEqual(p.surfaceFill, p.panelColour)
                     XCTAssertEqual(p.playingFill, p.highlight)
                 }
             }
+            XCTAssertLessThan(SchemePalette.make(scheme, glassLevel: 0).surfaceFill.alpha,
+                              SchemePalette.make(scheme, glassLevel: 1).surfaceFill.alpha)
         }
-        XCTAssertLessThan(SchemePalette.make(.neonFrost, glassLevel: 0).surfaceFill.alpha,
-                          SchemePalette.make(.neonFrost, glassLevel: 1).surfaceFill.alpha)
     }
 
     func testFrostContrastAcrossGradientAndGlassLevels() {
-        for level in [0, SchemePalette.defaultGlassLevel, 1] {
-            let palette = SchemePalette.make(.neonFrost, glassLevel: level)
-            for stop in palette.frostStops {
-                let panel = palette.surfaceFill.composited(over: stop)
-                let row = palette.playingFill.composited(over: panel)
-                for surface in [stop, panel, row] {
-                    XCTAssertGreaterThanOrEqual(palette.text.contrastRatio(with: surface), 7)
-                    for ink in [palette.secondaryText, palette.accent, palette.status.confirmed,
-                                palette.status.unconfirmed, palette.status.detached, palette.status.offline] {
-                        XCTAssertGreaterThanOrEqual(ink.composited(over: surface).contrastRatio(with: surface), 4.5)
+        for scheme in AppearanceScheme.allCases {
+            let covers: [RGBA?] = scheme == .albumArt
+                ? [nil, RGBA(1, 1, 1), RGBA(0, 0, 0), RGBA(0, 1, 0), RGBA(1, 0, 0), RGBA(0, 0, 1)] : [nil]
+            for cover in covers {
+                for level in [0, SchemePalette.defaultGlassLevel, 1] {
+                    let p = SchemePalette.make(scheme, artwork: cover, glassLevel: level)
+                    for stop in p.frostStops {
+                        let panel = p.surfaceFill.composited(over: stop)
+                        let row = p.playingFill.composited(over: panel)
+                        for surface in [stop, panel, row] {
+                            XCTAssertGreaterThanOrEqual(p.text.contrastRatio(with: surface), 7, scheme.rawValue)
+                            if scheme == .neonFrost {
+                                XCTAssertGreaterThanOrEqual(p.accent.contrastRatio(with: surface), 4.5)
+                            }
+                            for ink in [p.secondaryText, p.status.confirmed, p.status.unconfirmed,
+                                        p.status.detached, p.status.offline] {
+                                let ratio = ink.composited(over: surface).contrastRatio(with: surface)
+                                XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(scheme) \(ink) on \(surface)")
+                            }
+                        }
                     }
                 }
             }

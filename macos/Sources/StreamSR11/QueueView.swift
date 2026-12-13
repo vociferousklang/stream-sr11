@@ -253,7 +253,7 @@ struct QueueView: View {
                     if isCurrent {
                         Image(systemName: "speaker.wave.2.fill")
                             .font(.system(size: 10))
-                            .foregroundStyle(Color(palette.usesFrost ? palette.progressFill : palette.accent))
+                            .foregroundStyle(Color(palette.scheme == .neonFrost && palette.usesFrost ? palette.progressFill : palette.accent))
                     } else if role == .lastFromQueue {
                         Text("Last from queue")
                             .font(.caption2)

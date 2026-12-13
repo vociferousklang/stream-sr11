@@ -178,9 +178,7 @@ struct ListeningRoomView: View {
     }
 }
 
-/// The window backdrop: the scheme's ground and two soft glows, plus the
-/// blurred cover for Album Art. With Reduce Transparency only the solid
-/// ground is drawn.
+/// Album Art layers a soft reflection of the cover over the shared backdrop.
 struct ListeningBackdrop: View {
     let albumID: Int?
     let name: String
@@ -189,28 +187,12 @@ struct ListeningBackdrop: View {
     var body: some View {
         ZStack {
             PageBackdrop()
-            if !palette.reducesTransparency && !palette.usesFrost {
-                if palette.usesArtworkBackdrop, let albumID {
-                    ArtworkImage(albumID: albumID, name: name, cornerRadius: 0)
-                        .frame(width: 720, height: 720)
-                        .blur(radius: 90)
-                        .opacity(0.45)
-                        .offset(x: -120, y: -140)
-                }
-                GeometryReader { proxy in
-                    Circle()
-                        .fill(Color(palette.glow1))
-                        .frame(width: 620, height: 620)
-                        .blur(radius: 120)
-                        .opacity(palette.glow1Opacity * 0.6)
-                        .position(x: proxy.size.width * 0.3, y: proxy.size.height * 0.15)
-                    Circle()
-                        .fill(Color(palette.glow2))
-                        .frame(width: 560, height: 560)
-                        .blur(radius: 120)
-                        .opacity(palette.glow2Opacity * 0.6)
-                        .position(x: proxy.size.width * 0.95, y: proxy.size.height * 0.95)
-                }
+            if palette.usesArtworkBackdrop, let albumID {
+                ArtworkImage(albumID: albumID, name: name, cornerRadius: 0)
+                    .frame(width: 720, height: 720)
+                    .blur(radius: 90)
+                    .opacity(0.09)
+                    .offset(x: -120, y: -140)
             }
         }
         .ignoresSafeArea()
@@ -247,14 +229,7 @@ struct GlassPanel: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         content
             .background {
-                if palette.reducesTransparency {
-                    shape.fill(Color(palette.solid))
-                } else if palette.usesFrost {
-                    shape.fill(Color(palette.surfaceFill))
-                } else {
-                    shape.fill(.ultraThinMaterial.opacity(0.35))
-                    shape.fill(Color(palette.glass))
-                }
+                shape.fill(Color(palette.surfaceFill))
             }
             .overlay(shape.strokeBorder(Color(palette.edge), lineWidth: 1))
             .shadow(color: palette.edgeGlow.map { Color($0) } ?? .clear, radius: 14)

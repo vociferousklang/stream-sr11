@@ -111,7 +111,7 @@ struct AppearanceSettingsView: View {
     }
 }
 
-/// A small preview of a scheme: background, glows, cover, two text lines
+/// A small preview of a scheme: background, tint, cover, two text lines
 /// and a glass transport capsule.
 private struct SchemeTile: View {
     let palette: SchemePalette
@@ -141,19 +141,8 @@ private struct SchemeTile: View {
 
     private var preview: some View {
         ZStack(alignment: .topLeading) {
-            Color(palette.background)
-            Circle()
-                .fill(Color(palette.glow1))
-                .frame(width: 80, height: 80)
-                .blur(radius: 18)
-                .opacity(palette.glow1Opacity)
-                .offset(x: -10, y: -14)
-            Circle()
-                .fill(Color(palette.glow2))
-                .frame(width: 70, height: 70)
-                .blur(radius: 18)
-                .opacity(palette.glow2Opacity)
-                .offset(x: 58, y: 26)
+            LinearGradient(colors: palette.frostStops.map(Color.init),
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
             RoundedRectangle(cornerRadius: 5, style: .continuous)
                 .fill(Color(palette.glow1.mixed(with: palette.background, amount: 0.2)))
                 .frame(width: 30, height: 30)
@@ -167,7 +156,7 @@ private struct SchemeTile: View {
                 .frame(width: 30, height: 4)
                 .offset(x: 48, y: 27)
             Capsule()
-                .fill(Color(palette.glass))
+                .fill(Color(palette.surfaceFill))
                 .overlay(Capsule().strokeBorder(Color(palette.edge), lineWidth: 1))
                 .frame(width: 88, height: 16)
                 .offset(x: 12, y: 52)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 — 2026-12-13
+
+- Applied the Glass setting across the library, queue, sidebar, playback bars, Listening Room and mini player in all five themes.
+- Updated the theme previews in Settings and labelled the selected scheme.
+- Kept solid backgrounds when macOS Reduce Transparency is enabled.
+
+See the [release notes](docs/release-notes-0.3.1.md).
+
 ## 0.3.0
 
 - Local API responses use configured origins, device discovery listens for group announcements, and DLNA uses defusedxml to reject document types and entity declarations.

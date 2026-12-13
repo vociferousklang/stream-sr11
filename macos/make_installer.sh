@@ -21,7 +21,7 @@ version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/C
 mkdir -p "$ROOT/dist"
 out="$ROOT/dist"
 if [ "$release" = 1 ]; then
-    [ "$version" = 0.3.0 ] || exit 1
+    [ "$version" = 0.3.1 ] || exit 1
     out="$(mktemp -d "$out/Public.XXXXXXXX")"
 fi
 name="Stream-SR11-$version.dmg"
@@ -40,7 +40,7 @@ ditto --noextattr --noqtn "$APP" "$tmp/image/Stream SR11.app"
 cp -X "$DIR/installer/Read Me First.txt" "$tmp/image/"
 ln -s /Applications "$tmp/image/Applications"
 if [ "$release" = 1 ]; then
-    cp -X "$ROOT/docs/release-notes-0.3.0.md" "$tmp/image/Release Notes.txt"
+    cp -X "$ROOT/docs/release-notes-0.3.1.md" "$tmp/image/Release Notes.txt"
 fi
 codesign --verify --strict --deep "$tmp/image/Stream SR11.app"
 if [ "$release" = 1 ]; then
@@ -57,7 +57,7 @@ mounted="$mount/Stream SR11.app"
 cmp "$DIR/installer/Read Me First.txt" "$mount/Read Me First.txt"
 codesign --verify --strict --deep "$mounted"
 if [ "$release" = 1 ]; then
-    cmp "$ROOT/docs/release-notes-0.3.0.md" "$mount/Release Notes.txt"
+    cmp "$ROOT/docs/release-notes-0.3.1.md" "$mount/Release Notes.txt"
     py="$mounted/Contents/Resources/python/bin/python3"
     for bin in "$mounted/Contents/MacOS/StreamSR11" "$mounted/Contents/MacOS/sr11-search" "$py"; do
         lipo -verify_arch arm64 "$bin"
@@ -81,7 +81,7 @@ except DlnaError:
     pass
 else:
     raise SystemExit("The bundled XML parser accepted a document type")
-if __version__ != "0.3.0" or metadata.VERSION != __version__:
+if __version__ != "0.3.1" or metadata.VERSION != __version__:
     raise SystemExit("Backend version mismatch")
 PY
     "$py" -I -B tools/validate_search_bundle.py "$mounted" > "$tmp/validation.json"

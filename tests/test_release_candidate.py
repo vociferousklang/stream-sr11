@@ -97,6 +97,6 @@ class ReleaseTests(unittest.TestCase):
                 release_source.verify(path, files)
 
     def test_script_syntax(self):
-        for file in ("Prepare-0.3.0.command", "macos/build_app.sh",
+        for file in ("Prepare-0.3.1.command", "macos/build_app.sh",
                      "macos/fetch_python.sh", "macos/make_installer.sh"):
             subprocess.run(["bash", "-n", str(check.ROOT / file)], check=True)

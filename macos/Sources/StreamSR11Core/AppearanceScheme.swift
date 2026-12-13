@@ -147,23 +147,40 @@ public struct SchemePalette: Equatable, Sendable {
     /// WCAG AA for normal text.
     public static let minimumTextContrast = 4.5
 
-    /// In Neon Frost the fill is composited by SwiftUI over the page,
-    /// rather than being flattened against a single colour in advance.
-    public var usesFrost: Bool { scheme == .neonFrost && !reducesTransparency }
+    /// Composite the fill over the viewport. Accessibility mode uses the
+    /// opaque palette instead, including for the currently playing row.
+    public var usesFrost: Bool { !reducesTransparency }
 
     public var surfaceFill: RGBA {
         guard usesFrost else { return panelColour }
-        // Smoked indigo keeps the brightest cyan corner readable.
-        return RGBA(hex: 0x363750, alpha: 0.12 + 2 * glass.alpha)
+        let opacity = 0.12 + 2 * glass.alpha
+        switch scheme {
+        case .albumArt: return RGBA(hex: 0x393840, alpha: opacity)
+        case .neonFrost: return RGBA(hex: 0x363750, alpha: opacity)
+        case .graphite: return RGBA(hex: 0x404148, alpha: opacity)
+        case .valve: return RGBA(hex: 0x533324, alpha: opacity)
+        case .daylight: return glass
+        }
     }
 
     public var playingFill: RGBA {
-        usesFrost ? progressFill.withAlpha(0.11) : highlight
+        guard usesFrost else { return highlight }
+        let tint = scheme == .neonFrost ? progressFill : accent
+        return tint.withAlpha(scheme == .neonFrost ? 0.11 : 0.08)
     }
 
     public var frostStops: [RGBA] {
         guard usesFrost else { return [background, background] }
-        return [RGBA(hex: 0x392156), RGBA(hex: 0x111329), RGBA(hex: 0x10394a)]
+        switch scheme {
+        case .albumArt:
+            let base = RGBA(hex: 0x101015)
+            return [background.mixed(with: base, amount: 0.22), base,
+                    background.mixed(with: RGBA(hex: 0x282333), amount: 0.65)]
+        case .neonFrost: return [0x392156, 0x111329, 0x10394a].map { RGBA(hex: $0) }
+        case .graphite: return [0x32343a, 0x131416, 0x242830].map { RGBA(hex: $0) }
+        case .valve: return [0x532b16, 0x1f140c, 0x401b13].map { RGBA(hex: $0) }
+        case .daylight: return [0xefeafa, 0xf9f8fc, 0xffecdf].map { RGBA(hex: $0) }
+        }
     }
 
     /// The glass colour laid over the window ground.
