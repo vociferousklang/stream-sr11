@@ -12,7 +12,7 @@ struct ConnectionControl: View {
             } label: {
                 Label("Disconnect", systemImage: "bolt.horizontal.circle.fill")
             }
-            .help("Disconnect from the SR11 and stop the live service")
+            .help("Disconnect from the SR11")
             .disconnectConfirmation(isPresented: $confirmingDisconnect) {
                 Task { await model.disconnect() }
             }
@@ -36,7 +36,7 @@ struct ConnectionControl: View {
                     }
                     Button("Find My SR11…") { model.deviceSheet = .find }
                 }
-                Button("Restart Backend") {
+                Button("Restart Helper") {
                     model.restartBackend()
                 }
             } label: {

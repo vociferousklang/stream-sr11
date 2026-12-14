@@ -1645,7 +1645,7 @@ final class AppModel: ObservableObject {
         let session = backendSession
         do {
             let snapshot = try await api.queueDetach(
-                message: "queue paused for external selection",
+                message: "Queue detached. Audio can continue on the SR11.",
             )
             guard session == backendSession else { return }
             queue = snapshot
@@ -1660,7 +1660,16 @@ final class AppModel: ObservableObject {
         await queueCommand { try await $0.queuePlay() }
     }
 
+    var canPlayQueue: Bool {
+        canPlay && !isQueueCommandInFlight && queue?.uncertain == false
+    }
+
+    func canPlayQueueEntry(_ entry: QueueEntry) -> Bool {
+        canPlayQueue && !entry.stale
+    }
+
     func queuePlayEntry(_ entry: QueueEntry) async {
+        guard canPlayQueueEntry(entry) else { return }
         await queueCommand { try await $0.queuePlayEntry(entryID: entry.entryId) }
     }
 
@@ -2187,7 +2196,7 @@ final class AppModel: ObservableObject {
         switch outcome {
         case .confirmed:
             playbackUncertain = false
-            playbackMessage = "Confirmed by the device and durable journal."
+            playbackMessage = "Playback confirmed by the SR11."
         case .rejected(let reason):
             playbackUncertain = false
             playbackMessage = "Rejected before transmission: \(reason)"

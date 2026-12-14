@@ -160,16 +160,6 @@ struct ListeningRoomView: View {
                  ? "Repeat is manual"
                  : "Repeat is manual · seeking not available yet")
             Spacer()
-            if !model.serviceMayBeActive {
-                Button("Connect") {
-                    if model.isBackendReady {
-                        Task { await model.connect() }
-                    } else {
-                        model.restartBackend()
-                    }
-                }
-                .disabled(!model.canConnect)
-            }
         }
         .font(.caption)
         .foregroundStyle(Color(palette.secondaryText))
@@ -434,7 +424,7 @@ private struct UpNextCard: View {
         }
         guard let queue = model.queue, !queue.entries.isEmpty else { return "No queue" }
         let count = queue.entries.count
-        return "\(count) track\(count == 1 ? "" : "s") · \(queue.active ? "queue owns playback" : "queue not playing")"
+        return "\(count) track\(count == 1 ? "" : "s") · \(queue.active ? "queue active" : "queue not playing")"
     }
 
     @ViewBuilder
@@ -511,8 +501,7 @@ private struct UpNextCard: View {
         .padding(.vertical, 5)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) {
-            guard model.connectionState.isConnected, !model.isQueueCommandInFlight,
-                  !(model.queue?.uncertain ?? false) else { return }
+            guard model.canPlayQueueEntry(entry) else { return }
             Task { await model.queuePlayEntry(entry) }
         }
         .help("Double-click to play from here")

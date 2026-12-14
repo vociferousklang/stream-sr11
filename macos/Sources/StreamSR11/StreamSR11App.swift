@@ -48,7 +48,7 @@ struct StreamSR11App: App {
                     model.deviceSheet = .find
                 }
                 .disabled(!model.isBackendReady || model.hasNoLibrary)
-                Button("Restart Backend") {
+                Button("Restart Helper") {
                     model.restartBackend()
                 }
                 .keyboardShortcut("r", modifiers: [.command, .shift])

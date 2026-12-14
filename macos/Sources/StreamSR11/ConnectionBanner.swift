@@ -68,7 +68,7 @@ struct ConnectionBanner: View {
                 Button("Find SR11…") { model.deviceSheet = .find }
                     .controlSize(.small)
             }
-            Button("Restart Backend") { model.restartBackend() }
+            Button("Restart Helper") { model.restartBackend() }
                 .controlSize(.small)
             Button("Settings") { openSettings() }
                 .controlSize(.small)
@@ -77,7 +77,7 @@ struct ConnectionBanner: View {
                 ProgressView()
                     .controlSize(.small)
             } else {
-                Button("Retry Readiness") {
+                Button("Check Drive Again") {
                     Task { await model.retryStorageReadiness() }
                 }
                 .controlSize(.small)
@@ -113,21 +113,21 @@ struct ConnectionBanner: View {
         case .disconnected:
             return "Browsing works offline. Connect to play."
         case .connecting:
-            return "Starting the guarded playback service."
+            return "Connecting to your player."
         case .disconnecting:
-            return "Waiting for the live service to stop."
+            return "Closing the connection to your player."
         case .error(let message):
             return message
         case .connected:
             switch model.storageState {
             case .initialising:
-                return "Mounting Local Files. Playback becomes available when readiness completes."
+                return "Waiting for the SR11 to finish preparing the drive."
             case .unavailable(let message):
                 return message
             case .ready:
                 return ""
             case .unknown:
-                return "Preparing USB storage readiness."
+                return "Checking the USB drive."
             }
         }
     }

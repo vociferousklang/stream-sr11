@@ -156,7 +156,7 @@ Keep Stream SR11 open and your Mac awake so the DLNA queue can advance. Return t
 
 ## What’s new
 
-**v0.4.1 (Build 17)** improves playlist matching, queue preparation and recovery after a disconnect. DLNA favourites reuse covers loaded during this session. [Read the release notes](docs/release-notes-0.4.1.md).
+**v0.4.1 (Build 18)** improves playlist matching, queue preparation and recovery after a disconnect. DLNA favourites reuse covers loaded during this session. [Read the release notes](docs/release-notes-0.4.1.md).
 
 Earlier releases introduced waveform covers, DLNA discovery and playback, expanded appearance themes and refined queue status presentation. Browse the [complete changelog](CHANGELOG.md) or [release history](https://github.com/vociferousklang/stream-sr11/releases).
 

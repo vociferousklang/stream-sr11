@@ -34,7 +34,7 @@ struct LibraryOverviewView: View {
             .padding(TATheme.pagePadding + 4)
         }
         .background(.pageFill)
-        .navigationTitle("Library")
+        .navigationTitle("Overview")
     }
 
     private var header: some View {
@@ -42,7 +42,7 @@ struct LibraryOverviewView: View {
             HStack(spacing: 10) {
                 Text("Stream SR11")
                     .font(.system(size: 30, weight: .semibold))
-                Text("OFFLINE LIBRARY")
+                Text("LOCAL LIBRARY")
                     .font(.system(size: 10, weight: .semibold))
                     .tracking(1.2)
                     .foregroundStyle(.themeSecondary)
@@ -52,7 +52,7 @@ struct LibraryOverviewView: View {
                     .clipShape(Capsule())
                     .overlay(Capsule().stroke(.themeEdge, lineWidth: 1))
             }
-            Text("A local view of the SR11 catalogue. Browsing never contacts the device.")
+            Text("Browse the music saved in your library without connecting to the SR11.")
                 .font(.callout)
                 .foregroundStyle(.themeSecondary)
         }
@@ -266,13 +266,13 @@ struct LibraryOverviewView: View {
     private var backendCard: some View {
         DetailCard {
             HStack {
-                SectionHeader(title: "Backend", subtitle: "Local loopback service")
+                SectionHeader(title: "Library Helper", subtitle: "Runs on this Mac")
                 Spacer()
                 Text(backendStatus)
                     .font(.caption)
                     .foregroundStyle(.themeSecondary)
             }
-            Text("The helper reads the published catalogue and artwork cache over a token-protected loopback API. No SR11 connection or playback session is opened.")
+            Text("The helper reads your saved library and artwork. Restart it if the library stops responding.")
                 .font(.caption)
                 .foregroundStyle(.themeSecondary)
             HStack {
@@ -282,7 +282,7 @@ struct LibraryOverviewView: View {
                 Button("Scan SR11 Again…") {
                     model.deviceSheet = .scan
                 }
-                Button("Restart Backend") {
+                Button("Restart Helper") {
                     model.restartBackend()
                 }
             }

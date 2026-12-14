@@ -1,6 +1,16 @@
 # Stream SR11 0.4.1
 
-Build 17 for Apple silicon Macs running macOS 14 or later.
+Build 18 for Apple silicon Macs running macOS 14 or later.
+
+## Using the library
+
+Smaller windows give track titles more room and keep the sidebar footer
+separate from navigation. Hover over a playlist for its full name and song count.
+DLNA favourites group albums and tracks separately.
+
+Shuffle and Repeat fit on smaller screens. Dragging a song onto another row
+moves it to that position in both playlists and the queue. **Detach Queue**
+stops the app following the queue. Audio can continue on the SR11.
 
 ## Saved playlists
 

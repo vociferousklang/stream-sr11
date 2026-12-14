@@ -2,6 +2,8 @@
 
 ## 0.4.1 — Unreleased
 
+- Improved compact layouts, playlist navigation and DLNA favourites. Aligned drag and drop, queue controls, connection prompts and playback status across views.
+
 - Distinguish recordings in saved playlists and keep ambiguous entries unavailable.
 - Batch queue preparation, refresh rapid edits and reduce work while scrolling.
 - Keep the current repeat on reconnect and pause if a safe match is unavailable.

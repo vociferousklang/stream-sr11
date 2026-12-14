@@ -26,11 +26,13 @@ struct ContentView: View {
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }
-                .help("Refresh the local published catalogue view")
+                .help("Refresh the library")
                 .disabled(!model.isBackendReady)
             }
             ToolbarItem(placement: .primaryAction) {
-                ConnectionControl()
+                if model.connectionState.isConnected || model.section == .dlna || !model.isBackendReady {
+                    ConnectionControl()
+                }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .streamSR11ShowResolve)) { _ in

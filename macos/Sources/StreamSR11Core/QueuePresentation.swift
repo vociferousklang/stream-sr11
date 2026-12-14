@@ -21,9 +21,9 @@ public extension QueueSnapshot {
         detached || completed
     }
 
-    func role(of entryID: String) -> QueueEntryRole {
+    func role(of entryID: String, connected: Bool = true) -> QueueEntryRole {
         guard entryID == currentEntryId else { return .other }
-        return currentEntryIsHistorical ? .lastFromQueue : .playing
+        return !connected || currentEntryIsHistorical || uncertain || !active ? .lastFromQueue : .playing
     }
 
     /// True when the SR11 changed track on its own and left the queue, so the
@@ -43,21 +43,26 @@ public extension QueueSnapshot {
         return "Last track from the queue"
     }
 
-    /// One-line queue status, including the action that re-arms the queue.
+    func statusText(connected: Bool) -> String {
+        if active && !connected && !uncertain { return "Playback status unavailable" }
+        return statusText
+    }
+
+    /// One-line queue status and the action to start playback.
     var statusText: String {
         if uncertain {
-            return "Outcome uncertain — inspect the device"
+            return "Check playback on the SR11"
         }
         if completed {
             return "Queue finished — device playback may continue"
         }
         if detached {
-            return "Detached — device playback is outside the queue · press Play Queue to resume"
+            return "Detached — press Play Queue to resume"
         }
         if !active {
-            return "Inactive — press Play Queue to arm"
+            return "Inactive — press Play Queue to start"
         }
-        return "Queue owns playback"
+        return "Queue active"
     }
 
     /// Shuffle button title that states the current setting in words.

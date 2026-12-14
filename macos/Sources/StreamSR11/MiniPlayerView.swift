@@ -138,7 +138,7 @@ struct MiniPlayerView: View {
                             .lineLimit(1)
                     }
                     Spacer(minLength: 0)
-                    if let status = model.listeningStatus {
+                    if let status = model.listeningStatus, status != .offline {
                         StatusChip(status: status)
                     }
                 }
@@ -160,7 +160,7 @@ struct MiniPlayerView: View {
         if model.nowPlaying?.trackId != nil {
             return "\(model.nowPlayingArtist) — \(model.nowPlayingAlbum)"
         }
-        return model.connectionState.isConnected ? "FiiO SR11" : "FiiO SR11 not connected"
+        return "FiiO SR11"
     }
 
     private var cover: some View {

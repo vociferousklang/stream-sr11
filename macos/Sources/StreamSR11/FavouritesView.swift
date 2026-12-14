@@ -91,6 +91,7 @@ struct FavouritesView: View {
 /// is on DLNA and the server is on the network.
 private struct DlnaFavouritesSection: View {
     let favourites: DlnaFavourites
+    @EnvironmentObject private var player: DlnaPlayerModel
 
     @EnvironmentObject private var model: AppModel
 
@@ -112,9 +113,11 @@ private struct DlnaFavouritesSection: View {
                     .foregroundStyle(.orange)
             }
             if !favourites.albums.isEmpty {
+                Text("Albums").font(.headline)
                 RowList(items: favourites.albums) { row($0) }
             }
             if !favourites.tracks.isEmpty {
+                Text("Tracks").font(.headline)
                 RowList(items: favourites.tracks) { row($0) }
             }
         }
@@ -142,6 +145,17 @@ private struct DlnaFavouritesSection: View {
             .contextMenu { menu(item) }
         } else {
             HStack(spacing: 12) {
+                Button { play(item) } label: {
+                    Image(systemName: "play.circle.fill")
+                        .font(.system(size: 22))
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(.themeAccentSymbol)
+                        .frame(width: 30, height: 30)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Play from \(item.title)")
+                .help("Play from here")
+                .disabled(player.isBusy)
                 DlnaArtwork(key: model.dlnaCovers.key(for: item), name: item.album ?? item.title,
                             artist: item.artist, radius: 5, cachedOnly: true)
                     .frame(width: 38, height: 38)
@@ -159,8 +173,7 @@ private struct DlnaFavouritesSection: View {
             .onTapGesture(count: 2) { play(item) }
             .help("Double-click to play from here")
             .contextMenu { menu(item) }
-            .accessibilityElement(children: .combine)
-            .accessibilityAction { play(item) }
+            .accessibilityElement(children: .contain)
         }
     }
 
@@ -177,14 +190,17 @@ private struct DlnaFavouritesSection: View {
     @ViewBuilder
     private func menu(_ item: DlnaFavourite) -> some View {
         Button(item.kind == .album ? "Play" : "Play from Here") { play(item) }
+            .disabled(player.isBusy)
         Button("Add to Queue") {
             Task { await model.playDlnaFavourite(item, add: true) }
         }
+        .disabled(player.isBusy)
         Divider()
         DlnaFavouriteMenuButton(item: item)
     }
 
     private func play(_ item: DlnaFavourite) {
+        guard !player.isBusy else { return }
         Task { await model.playDlnaFavourite(item) }
     }
 }

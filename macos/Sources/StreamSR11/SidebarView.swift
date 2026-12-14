@@ -8,6 +8,33 @@ struct SidebarView: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
+        GeometryReader { size in
+            VStack(spacing: 0) {
+                LibrarySearchField(text: $model.searchText, focused: searchFocused)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                navigation
+                    .frame(maxHeight: .infinity)
+                    .clipped()
+                footer(compact: size.size.height < 720)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .background {
+            if palette.usesFrost {
+                SidebarMaterial()
+                    .overlay(Color(palette.background).opacity(0.74))
+                    .overlay(PageBackdrop().opacity(0.48))
+                    .overlay(Color(palette.glass).opacity(0.4))
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            } else {
+                Color(palette.background)
+            }
+        }
+    }
+
+    private var navigation: some View {
         List(selection: $model.section) {
             row(.listeningRoom)
             row(.search)
@@ -22,13 +49,19 @@ struct SidebarView: View {
                     Button {
                         model.openPlaylist(playlist)
                     } label: {
-                        Label(playlist.name, systemImage: "music.note")
+                        Label {
+                            Text(playlist.name)
+                        } icon: {
+                            Image(systemName: "music.note").foregroundStyle(.themeSecondary)
+                        }
                             .lineLimit(1)
                             .foregroundStyle(.themeText)
                     }
                     .buttonStyle(.plain)
                     .padding(.leading, 12)
-                    .help(playlist.countText)
+                    .help("\(playlist.name) · \(playlist.countText)")
+                    .accessibilityLabel(playlist.name)
+                    .accessibilityValue(playlist.countText)
                     .contextMenu { PlaylistEditMenu(playlist: playlist) }
                 }
             }
@@ -38,26 +71,6 @@ struct SidebarView: View {
         }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
-        .background {
-            if palette.usesFrost {
-                SidebarMaterial()
-                    .overlay(Color(palette.background).opacity(0.74))
-                    .overlay(PageBackdrop().opacity(0.48))
-                    .overlay(Color(palette.glass).opacity(0.4))
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-            } else {
-                Color(palette.background)
-            }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            LibrarySearchField(text: $model.searchText, focused: searchFocused)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            footer
-        }
     }
 
     private func row(_ section: AppModel.Section) -> some View {
@@ -65,7 +78,7 @@ struct SidebarView: View {
         // readable even when focus moves to search or the detail column.
         let lightSelection = !palette.isDark && model.section == section
         return Label {
-            Text(section.title)
+            Text(section == .playlists ? "All Playlists" : section.title)
         } icon: {
             Image(systemName: section.icon)
                 .foregroundStyle(lightSelection ? AnyShapeStyle(.white) : AnyShapeStyle(.themeSecondary))
@@ -83,7 +96,7 @@ struct SidebarView: View {
         .tag(section)
     }
 
-    private var footer: some View {
+    private func footer(compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Divider()
             if let stats = model.stats {
@@ -93,7 +106,7 @@ struct SidebarView: View {
                 Text("\(StreamSR11Format.count(stats.albumCount)) albums · \(StreamSR11Format.count(stats.artistCount)) artists")
                     .font(.caption2)
                     .foregroundStyle(.themeTertiary)
-                if let generation = stats.generation {
+                if !compact, let generation = stats.generation {
                     Text("Generation \(generation) · \(stats.storageLabel ?? "storage")")
                         .font(.caption2)
                         .foregroundStyle(.themeTertiary)

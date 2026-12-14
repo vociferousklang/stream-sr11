@@ -183,7 +183,7 @@ struct PlaylistDetailView: View {
                         Label("Play", systemImage: "play.fill")
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(detail.playable.isEmpty || !model.connectionState.isConnected
+                    .disabled(detail.playable.isEmpty || !model.canPlay || model.queue?.uncertain == true
                               || model.isQueueCommandInFlight)
                     .help(model.connectionState.isConnected
                           ? "Replace the play queue with this playlist and play it"
@@ -221,7 +221,7 @@ struct PlaylistDetailView: View {
     }
 
     private func row(_ song: PlaylistSong, index: Int, detail: PlaylistDetail) -> some View {
-        let canPlay = song.track != nil && model.connectionState.isConnected
+        let canPlay = song.track != nil && model.canPlay && !model.isQueueCommandInFlight && model.queue?.uncertain != true
         return HStack(spacing: 12) {
             Text("\(index + 1)")
                 .font(.system(size: 11, weight: .medium))
@@ -274,15 +274,13 @@ struct PlaylistDetailView: View {
         .onTapGesture(count: 2) {
             if canPlay { Task { await model.playPlaylist(detail, from: song.entry) } }
         }
-        .draggable(String(song.entry))
-        .dropDestination(for: String.self) { items, _ in
-            guard let dragged = items.first.flatMap(Int.init),
-                  dragged != song.entry,
+        .modifier(ReorderTarget(id: String(song.entry), group: "playlist-\(detail.id)",
+                                enabled: !isChanging) { value in
+            guard let dragged = Int(value),
                   detail.songs.contains(where: { $0.entry == dragged }) else { return false }
-            // The dragged song takes the place of the one it is dropped on.
             change { try await $0.movePlaylistSong(detail.id, entry: dragged, to: index) }
             return true
-        }
+        })
         .contextMenu {
             Button("Play from Here") {
                 Task { await model.playPlaylist(detail, from: song.entry) }

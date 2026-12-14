@@ -84,7 +84,8 @@ struct QueueView: View {
                 }
                 if let queue = model.queue {
                     HStack(spacing: 8) {
-                        Label(queue.statusText, systemImage: queueStatusIcon(queue))
+                        Label(queue.statusText(connected: model.connectionState.isConnected),
+                              systemImage: queueStatusIcon(queue))
                             .font(.caption)
                             .foregroundStyle(queueStatusColor(queue))
                         Text(
@@ -100,75 +101,85 @@ struct QueueView: View {
     }
 
     private func controls(_ queue: QueueSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-        HStack(spacing: 10) {
-            Button {
-                Task { await model.queuePlay() }
-            } label: {
-                Label("Play Queue", systemImage: "play.fill")
+        VStack(alignment: .leading, spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) {
+                    transport(queue).fixedSize()
+                    Spacer(minLength: 0)
+                    queueActions(queue).fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    transport(queue)
+                    queueActions(queue)
+                }
             }
-            .disabled(
-                model.isQueueCommandInFlight || queue.uncertain
-                || !model.connectionState.isConnected
-            )
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            Text("Repeat applies to manual skips. The SR11 may follow its own order or keep playing after the queue ends.")
+                .font(.caption)
+                .foregroundStyle(.themeSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
 
-            Button {
-                Task { await model.queuePrevious() }
-            } label: {
-                Image(systemName: "backward.fill")
+    private func transport(_ queue: QueueSnapshot) -> some View {
+        HStack(spacing: 8) {
+            Group {
+                Button {
+                    Task { await model.queuePlay() }
+                } label: {
+                    Label("Play Queue", systemImage: "play.fill")
+                }
+                Button {
+                    Task { await model.queuePrevious() }
+                } label: {
+                    Image(systemName: "backward.fill")
+                }
+                .accessibilityLabel("Previous queue track")
+                .help("Previous queue track")
+                Button {
+                    Task { await model.queueNext() }
+                } label: {
+                    Image(systemName: "forward.fill")
+                }
+                .accessibilityLabel("Next queue track")
+                .help("Next queue track")
             }
-            .help("Previous queue entry")
-            .disabled(
-                model.isQueueCommandInFlight || queue.uncertain
-                || !model.connectionState.isConnected
-            )
-
-            Button {
-                Task { await model.queueNext() }
-            } label: {
-                Image(systemName: "forward.fill")
-            }
-            .help("Next queue entry")
-            .disabled(
-                model.isQueueCommandInFlight || queue.uncertain
-                || !model.connectionState.isConnected
-            )
-
-            Toggle(
-                isOn: Binding(
-                    get: { queue.shuffle },
-                    set: { enabled in Task { await model.queueSetShuffle(enabled) } },
-                ),
-            ) {
+            .disabled(!model.canPlayQueue)
+            Toggle(isOn: Binding(
+                get: { queue.shuffle },
+                set: { enabled in Task { await model.queueSetShuffle(enabled) } }
+            )) {
                 Label(queue.shuffleLabel, systemImage: "shuffle")
             }
             .toggleStyle(.button)
-            .help("Shuffle changes queue order; automatic playback order is not enforced.")
+            .help("Shuffle the queue. The SR11 may still advance in its own order.")
             .accessibilityValue(queue.shuffle ? "On" : "Off")
             .disabled(model.isQueueCommandInFlight)
 
-            Picker(
-                "Repeat (manual)",
-                selection: Binding(
-                    get: { queue.repeatMode },
-                    set: { mode in Task { await model.queueSetRepeat(mode) } },
-                ),
-            ) {
-                Text("Repeat Off").tag("off")
-                Text("Repeat One").tag("one")
-                Text("Repeat All").tag("all")
+            Picker("Repeat", selection: Binding(
+                get: { queue.repeatMode },
+                set: { mode in Task { await model.queueSetRepeat(mode) } }
+            )) {
+                Text("Off").tag("off")
+                Text("One").tag("one")
+                Text("All").tag("all")
             }
             .pickerStyle(.menu)
             .rebuiltForLightOrDark()
-            .frame(maxWidth: 170)
+            .frame(width: 132)
             .disabled(model.isQueueCommandInFlight)
-            .help("Automatic repeat is unavailable; repeat affects manual Next/Previous wrapping only.")
+            .help("Repeat affects manual Next and Previous only.")
+        }
+    }
 
-            Spacer()
-
-            Button("Pause Queue") {
+    private func queueActions(_ queue: QueueSnapshot) -> some View {
+        HStack(spacing: 8) {
+            Button("Detach Queue") {
                 Task { await model.queueDetachForExternalSelection() }
             }
+            .help("Stop following the queue. The SR11 keeps playing.")
+            .accessibilityHint("The SR11 keeps playing.")
             .disabled(!queue.active || model.isQueueCommandInFlight)
 
             Button("Clear Upcoming") {
@@ -181,13 +192,6 @@ struct QueueView: View {
             }
             .disabled(model.isQueueCommandInFlight)
         }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
-        Text("Automatic repeat is unavailable. Shuffle changes queue order but cannot enforce automatic playback order. Device playback may continue after the queue finishes.")
-            .font(.caption2)
-            .foregroundStyle(.themeSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-        }
     }
 
     private func queueStatusIcon(_ queue: QueueSnapshot) -> String {
@@ -195,6 +199,7 @@ struct QueueView: View {
         if queue.completed { return "checkmark.circle" }
         if queue.detached { return "arrow.triangle.branch" }
         if !queue.active { return "pause.circle" }
+        if !model.connectionState.isConnected { return "bolt.horizontal.circle" }
         return "play.circle.fill"
     }
 
@@ -202,7 +207,7 @@ struct QueueView: View {
         if queue.uncertain { return .orange }
         if queue.completed { return .secondary }
         if queue.detached { return .orange }
-        if !queue.active { return .secondary }
+        if !queue.active || !model.connectionState.isConnected { return .secondary }
         return .green
     }
 
@@ -231,8 +236,9 @@ struct QueueView: View {
 
     private func row(_ entry: QueueEntry, index: Int,
                      queue: QueueSnapshot) -> some View {
-        let role = queue.role(of: entry.entryId)
+        let role = queue.role(of: entry.entryId, connected: model.connectionState.isConnected)
         let isCurrent = role == .playing
+        let canPlay = model.canPlayQueueEntry(entry)
         return HStack(spacing: 12) {
             Text("\(index + 1)")
                 .font(.system(size: 11, weight: .medium))
@@ -260,7 +266,7 @@ struct QueueView: View {
                             .foregroundStyle(.themeSecondary)
                     }
                     if entry.stale {
-                        Label("Stale", systemImage: "exclamationmark.triangle.fill")
+                        Label("Unavailable", systemImage: "exclamationmark.triangle.fill")
                             .font(.caption2)
                             .foregroundStyle(.orange)
                     }
@@ -291,10 +297,8 @@ struct QueueView: View {
             }
             .buttonStyle(.borderless)
             .help("Play this queue entry")
-            .disabled(
-                model.isQueueCommandInFlight || queue.uncertain
-                || !model.connectionState.isConnected
-            )
+            .accessibilityLabel("Play \(entry.title)")
+            .disabled(!canPlay)
             Button {
                 Task { await model.queueRemove(entry) }
             } label: {
@@ -303,6 +307,7 @@ struct QueueView: View {
             }
             .buttonStyle(.borderless)
             .help("Remove from queue")
+            .accessibilityLabel("Remove \(entry.title) from queue")
             .disabled(model.isQueueCommandInFlight)
         }
         .padding(.horizontal, 14)
@@ -310,27 +315,51 @@ struct QueueView: View {
         .background(isCurrent ? AnyShapeStyle(.themeHighlight) : AnyShapeStyle(.clear))
         .contentShape(Rectangle())
         .onTapGesture(count: 2) {
-            Task { await model.queuePlayEntry(entry) }
+            if canPlay { Task { await model.queuePlayEntry(entry) } }
         }
-        .draggable(entry.entryId)
-        .dropDestination(for: String.self) { items, _ in
-            guard let dragged = items.first,
-                  let source = queue.entries.firstIndex(where: {
-                      $0.entryId == dragged
-                  }) else { return false }
-            var destination = index
-            if source < destination { destination -= 1 }
-            guard destination != source else { return true }
-            Task { await model.queueMove(entryID: dragged, to: destination) }
+        .modifier(ReorderTarget(id: entry.entryId, group: "queue",
+                                enabled: !model.isQueueCommandInFlight) { dragged in
+            guard queue.entries.contains(where: { $0.entryId == dragged }) else { return false }
+            Task { await model.queueMove(entryID: dragged, to: index) }
             return true
-        }
+        })
         .contextMenu {
             Button("Play") {
                 Task { await model.queuePlayEntry(entry) }
             }
+            .disabled(!canPlay)
             Button("Remove from Queue") {
                 Task { await model.queueRemove(entry) }
             }
+            .disabled(model.isQueueCommandInFlight)
         }
+    }
+}
+
+/// Both lists move a song to the highlighted row, including downward moves.
+struct ReorderTarget: ViewModifier {
+    let id: String
+    let group: String
+    let enabled: Bool
+    let move: (String) -> Bool
+    @State private var targeted = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if targeted && enabled {
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(.themeAccentSymbol, lineWidth: 2)
+                        .allowsHitTesting(false)
+                }
+            }
+            .draggable(group + ":" + id)
+            .dropDestination(for: String.self) { items, _ in
+                let prefix = group + ":"
+                guard enabled, items.count == 1, let value = items.first,
+                      value.hasPrefix(prefix) else { return false }
+                let source = String(value.dropFirst(prefix.count))
+                return source != id && move(source)
+            } isTargeted: { targeted = $0 }
     }
 }

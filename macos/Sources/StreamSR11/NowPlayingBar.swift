@@ -12,7 +12,7 @@ struct NowPlayingBar: View {
             Spacer(minLength: 10)
             controls
             progress
-            connection
+            if model.connectionState.isConnected { connection }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 9)
@@ -81,7 +81,8 @@ struct NowPlayingBar: View {
                     .font(.system(size: 12, weight: .medium))
             }
             .disabled(!model.canPlay)
-            .help("Previous (offline-validated; use the supervised test)")
+            .help("Previous track")
+            .accessibilityLabel("Previous track")
 
             Button {
                 Task { await model.togglePlayback() }
@@ -96,6 +97,7 @@ struct NowPlayingBar: View {
             }
             .disabled(!model.canPlay)
             .help("Play or pause")
+            .accessibilityLabel("Play or pause")
 
             Button {
                 Task { await model.next() }
@@ -104,7 +106,8 @@ struct NowPlayingBar: View {
                     .font(.system(size: 12, weight: .medium))
             }
             .disabled(!model.canPlay)
-            .help("Next (offline-validated; use the supervised test)")
+            .help("Next track")
+            .accessibilityLabel("Next track")
 
             Button {
                 model.skip(by: 15_000)
@@ -113,9 +116,10 @@ struct NowPlayingBar: View {
                     .font(.system(size: 11, weight: .medium))
             }
             .disabled(!model.canSeekNow)
+            .accessibilityLabel("Skip forward 15 seconds")
             .help(model.canSeek
                   ? "Seek forward 15 seconds"
-                  : "Seek is not live-validated for this build")
+                  : "Seeking is unavailable for this track")
         }
         .buttonStyle(.borderless)
     }
@@ -169,20 +173,6 @@ struct NowPlayingBar: View {
                 Text(model.statusLabel)
                     .font(.caption2)
                     .foregroundStyle(.themeSecondary)
-            }
-            // Disconnect lives in the toolbar only, behind a confirmation
-            //: a small link here was easy to hit by accident.
-            if !model.serviceMayBeActive {
-                Button("Connect") {
-                    if model.isBackendReady {
-                        Task { await model.connect() }
-                    } else {
-                        model.restartBackend()
-                    }
-                }
-                .buttonStyle(.borderless)
-                .font(.caption)
-                .disabled(!model.canConnect)
             }
         }
         .frame(width: 112, alignment: .trailing)

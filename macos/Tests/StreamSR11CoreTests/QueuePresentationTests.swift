@@ -45,7 +45,14 @@ final class QueuePresentationTests: XCTestCase {
         XCTAssertEqual(queue.role(of: "e2"), .playing)
         XCTAssertEqual(queue.role(of: "e1"), .other)
         XCTAssertNil(queue.currentEntryCaption)
-        XCTAssertEqual(queue.statusText, "Queue owns playback")
+        XCTAssertEqual(queue.statusText, "Queue active")
+    }
+
+    func testOfflineQueueDoesNotClaimPlayback() throws {
+        let queue = try snapshot()
+        XCTAssertEqual(queue.role(of: "e2", connected: false), .lastFromQueue)
+        XCTAssertEqual(queue.statusText(connected: false), "Playback status unavailable")
+        XCTAssertEqual(queue.statusText(connected: true), "Queue active")
     }
 
     func testDetachedQueueDoesNotClaimItsLastEntryIsPlaying() throws {
@@ -72,11 +79,11 @@ final class QueuePresentationTests: XCTestCase {
     func testInactiveAndUncertainStatusesAreUnchanged() throws {
         XCTAssertEqual(
             try snapshot(active: false).statusText,
-            "Inactive — press Play Queue to arm",
+            "Inactive — press Play Queue to start",
         )
         XCTAssertEqual(
             try snapshot(active: false, detached: true, uncertain: true).statusText,
-            "Outcome uncertain — inspect the device",
+            "Check playback on the SR11",
         )
     }
 
