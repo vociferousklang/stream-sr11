@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1 — Unreleased
+
+- Distinguish recordings in saved playlists and keep ambiguous entries unavailable.
+- Batch queue preparation, refresh rapid edits and reduce work while scrolling.
+- Keep the current repeat on reconnect and pause if a safe match is unavailable.
+- Share DLNA artwork requests and reuse cached covers in Favourites.
+
+See the [release notes](docs/release-notes-0.4.1.md).
+
 ## 0.4.0 — 2026-12-13
 
 - Heart songs and albums on DLNA servers. They appear under From DLNA Servers in Favourites and play from there. Favourites for the SR11's drive are unchanged.

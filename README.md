@@ -97,16 +97,16 @@ These screenshots show the local library in an earlier build, before DLNA suppor
 2. **Approve the app in macOS.** Apple hasn’t notarised Stream SR11. If macOS says Apple couldn’t check the app, choose **Done**. Only if you trust the verified download, go to **System Settings → Privacy & Security**, choose **Open Anyway** and confirm if prompted.
 3. **Connect your SR11.** Allow local network access when prompted, then follow the [setup instructions for your music source](#getting-started).
 
-**Updating to 0.4.0?** Quit Stream SR11 before replacing it in Applications. Your preferences, library and history stay in place. No catalogue conversion is needed. From 0.4.0 on, the app tells you when a newer version is published.
+**Updating to 0.4.1?** Quit Stream SR11 before replacing it in Applications. Your preferences, library and history stay in place. No catalogue conversion is needed. From 0.4.0 on, the app tells you when a newer version is published.
 
 Only install copies from this project’s GitHub releases. The app includes its runtime, so you don’t need to install Python separately. See [Read Me First](macos/installer/Read%20Me%20First.txt) for installation and removal instructions.
 
 ### Verify your download
 
-Each release provides a SHA-256 checksum alongside the installer. Download both files to the same directory, then run the following in Terminal from that directory (example for v0.4.0):
+Each release provides a SHA-256 checksum alongside the installer. Download both files to the same directory, then run the following in Terminal from that directory (example for v0.4.1):
 
 ```bash
-shasum -a 256 -c Stream-SR11-0.4.0.dmg.sha256
+shasum -a 256 -c Stream-SR11-0.4.1.dmg.sha256
 ```
 
 An OK result indicates that the file matches the published checksum. A checksum is not a substitute for Apple notarisation or independent publisher authentication.
@@ -151,12 +151,12 @@ Keep Stream SR11 open and your Mac awake so the DLNA queue can advance. Return t
 - Track changes while paused may briefly resume the previous track before switching; the SR11 accepts a new track while playing or fully stopped.
 - There is a short pause between tracks; gapless playback is not supported.
 - Listening history is limited to local-library playback.
-- DLNA favourites are kept by the server's own song and album IDs, with their names as a fallback. If the server rebuilds its index, open the album again and heart the song again. The Favourites page shows generated covers for DLNA favourites; the real cover appears when the album is opened.
+- DLNA favourites are kept by the server's own song and album IDs, with their names as a fallback. If the server rebuilds its index, open the album again and heart the song again. DLNA favourites show covers already cached in this session and use placeholders otherwise.
 - If the SR11 stops responding, power-cycle the device.
 
 ## What’s new
 
-**v0.4.0 (Build 16)** adds saved playlists, DLNA favourites, DLNA playback in the mini player and menu bar, and a check for new versions on GitHub. [Read the release notes](docs/release-notes-0.4.0.md).
+**v0.4.1 (Build 17)** improves playlist matching, queue preparation and recovery after a disconnect. DLNA favourites reuse covers loaded during this session. [Read the release notes](docs/release-notes-0.4.1.md).
 
 Earlier releases introduced waveform covers, DLNA discovery and playback, expanded appearance themes and refined queue status presentation. Browse the [complete changelog](CHANGELOG.md) or [release history](https://github.com/vociferousklang/stream-sr11/releases).
 
@@ -207,7 +207,7 @@ To build with Python search only, run `STREAMSR11_RUST_SEARCH=0 bash macos/build
 
 If you extracted the source archive, initialise a local Git index in its folder with `git init` and `git add .` before preparing the release. No remote or commit is needed. The release checks use the index to identify source files.
 
-To prepare the installer and matching source archive from a clean Git checkout on Apple Silicon, run `bash Prepare-0.4.0.command`. This runs tests and verifies the mounted disk image before exporting it under `dist`.
+To prepare the installer and matching source archive from a clean Git checkout on Apple Silicon, run `bash Prepare-0.4.1.command`. This runs tests and verifies the mounted disk image before exporting it under `dist`.
 
 ## Development and testing
 
