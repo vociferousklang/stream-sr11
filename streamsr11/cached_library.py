@@ -5,6 +5,7 @@ offline.  This module never opens a device socket, starts a playback session or
 writes to either store.  Album identity and artwork association are delegated to
 the existing :mod:`streamsr11.library_query` and :mod:`streamsr11.artwork` code.
 """
+from dataclasses import asdict
 import logging
 from pathlib import Path
 import threading
@@ -805,6 +806,16 @@ class CachedLibrary:
                 "all_songs_total": preview.all_songs_total,
                 "verified": preview.verified,
             }
+
+    def queue_tracks(self, device_track_ids):
+        with self._lock:
+            self._ensure_generation()
+            generation = self._stats.generation_id
+            rows = self._query.queue_tracks(device_track_ids)
+            result = {key: (self._track_summary(track), asdict(preview))
+                      for key, (track, preview) in rows.items()}
+            self._check_generation(generation)
+            return result
 
     def track_by_device_id(self, device_track_id: int) -> dict:
         with self._lock:

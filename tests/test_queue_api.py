@@ -138,6 +138,15 @@ class QueueAPITests(unittest.TestCase):
         self.assertEqual(len(body["entries"]), 1)
         self.assertEqual(body["entries"][0]["title"], "A1")
 
+    def test_invalid_batch_leaves_existing_queue_untouched(self):
+        self.queue.add_album(self.album_a)
+        before = self.queue.snapshot()["entries"]
+        status, _ = self.request("/v1/queue/replace", body={
+            "device_track_ids": [self.track_a1["device_track_id"], 999999],
+        })
+        self.assertEqual(status, 422)
+        self.assertEqual(self.queue.snapshot()["entries"], before)
+
     def test_play_requires_connection(self):
         self.controller.connected = False
         status, body = self.request(

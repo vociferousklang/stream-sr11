@@ -419,3 +419,40 @@ public struct DlnaFavourites: Codable, Equatable, Sendable {
         (item.kind == .album ? albums : tracks).filter { $0.isSame(as: item) }
     }
 }
+
+/// Session-only references to covers encountered during browsing. No URLs or
+/// server requests are needed when displaying a saved favourite.
+public final class DlnaCoverIndex {
+    private let keys = NSCache<NSString, NSString>()
+
+    public init() { keys.countLimit = 4096 }
+
+    private func id(_ server: String, _ kind: DlnaFavourite.Kind,
+                    _ objectID: String, _ title: String) -> NSString {
+        "\(server)\u{1F}\(kind.rawValue)\u{1F}\(objectID)\u{1F}\(title)" as NSString
+    }
+
+    public func key(for item: DlnaFavourite) -> String? {
+        keys.object(forKey: id(item.server, item.kind, item.objectID, item.title)) as String?
+    }
+
+    public func remember(_ page: DlnaPage, in place: DlnaPlace) {
+        let server = place.server.id
+        for folder in page.folders where folder.kind == .album {
+            if let art = folder.art {
+                keys.setObject(art as NSString, forKey: id(server, .album, folder.objectID, folder.title))
+            }
+        }
+        let albumKey = id(server, .album, place.objectID, place.title)
+        let albumArt = place.isAlbum ? place.art ?? (keys.object(forKey: albumKey) as String?)
+            ?? page.songs.compactMap(\.art).first : nil
+        if let albumArt { keys.setObject(albumArt as NSString, forKey: albumKey) }
+        for song in page.songs {
+            if let art = song.art ?? albumArt {
+                keys.setObject(art as NSString, forKey: id(server, .track, song.objectID, song.title))
+            }
+        }
+    }
+
+    public func clear() { keys.removeAllObjects() }
+}

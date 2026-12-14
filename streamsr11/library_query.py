@@ -3,6 +3,7 @@
 No query in this module contacts the SR11.  Every result is scoped to one
 device's current published catalogue generation.
 """
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
@@ -569,6 +570,58 @@ class LibraryQuery:
         """
         if type(device_track_id) is not int or device_track_id < 0:
             raise ValueError("device_track_id must be a non-negative integer")
+        with self._selection_snapshot() as (generation, profile_key, total):
+            generation_id = int(generation["id"])
+            connection = self.store.connection
+            track_row = connection.execute(
+                "SELECT id, device_track_id, all_songs_position, title_exact "
+                "FROM tracks WHERE generation_id = ? AND device_track_id = ?",
+                (generation_id, device_track_id),
+            ).fetchone()
+            if track_row is None:
+                raise LibraryNotFoundError(
+                    f"unknown device track {device_track_id} "
+                    "in the current generation"
+                )
+            track_id = int(track_row["id"])
+            evidence = self._selection_evidence(generation_id, (track_id,))
+            return self._verified_preview(
+                generation, profile_key, total, device_track_id, track_id,
+                track_row["all_songs_position"], track_row["title_exact"], evidence,
+            )
+
+    def queue_tracks(self, device_track_ids):
+        """Validate the distinct selections against one snapshot, in bounded batches."""
+        ids = list(dict.fromkeys(device_track_ids))
+        if not ids:
+            return {}
+        if any(type(value) is not int or value < 0 for value in ids):
+            raise ValueError("device_track_id must be a non-negative integer")
+        result = {}
+        with self._selection_snapshot() as (generation, profile_key, total):
+            for start in range(0, len(ids), 500):
+                batch = tuple(ids[start:start + 500])
+                placeholders = ",".join("?" for _ in batch)
+                page = self._track_page(
+                    int(generation["id"]), f"t.device_track_id IN ({placeholders})",
+                    batch, len(batch), 0,
+                )
+                evidence = self._selection_evidence(
+                    int(generation["id"]), tuple(track.id for track in page.items),
+                )
+                for track in page.items:
+                    preview = self._verified_preview(
+                        generation, profile_key, total, track.device_track_id,
+                        track.id, track.all_songs_position, track.title, evidence,
+                    )
+                    result[track.device_track_id] = (track, preview)
+                for value in batch:
+                    if value not in result:
+                        raise LibraryNotFoundError(f"unknown device track {value}")
+        return result
+
+    @contextmanager
+    def _selection_snapshot(self):
         connection = self.store.connection
         connection.execute("BEGIN")
         try:
@@ -583,109 +636,106 @@ class LibraryQuery:
                     f"complete (status {generation['status']})"
                 )
 
-            track_row = connection.execute(
-                "SELECT id, device_track_id, all_songs_position, title_exact "
-                "FROM tracks WHERE generation_id = ? AND device_track_id = ?",
-                (generation_id, device_track_id),
-            ).fetchone()
-            if track_row is None:
-                raise LibraryNotFoundError(
-                    f"unknown device track {device_track_id} "
-                    "in the current generation"
-                )
-            track_id = int(track_row["id"])
-            position = track_row["all_songs_position"]
-            if position is None:
-                raise LibraryNotFoundError(
-                    f"device track {device_track_id} has no All Songs position"
-                )
-            if type(position) is not int:
-                raise LibraryConflictError(
-                    f"All Songs position for device track {device_track_id} "
-                    "is not an integer"
-                )
             total = int(connection.execute(
                 "SELECT COUNT(*) FROM track_positions WHERE generation_id = ? "
                 "AND context = 'all_songs' AND context_name = ''",
                 (generation_id,),
             ).fetchone()[0])
-            if total <= 0 or not 0 <= position < total:
-                raise LibraryConflictError(
-                    f"All Songs position {position} is outside the expected "
-                    f"total {total}"
-                )
-
-            position_rows = connection.execute(
-                "SELECT track_id, device_track_id, position FROM track_positions "
-                "WHERE generation_id = ? AND context = 'all_songs' "
-                "AND context_name = '' AND track_id = ?",
-                (generation_id, track_id),
-            ).fetchall()
-            if not position_rows:
-                raise LibraryNotFoundError(
-                    f"All Songs position evidence is missing for device track "
-                    f"{device_track_id}"
-                )
-            if len(position_rows) != 1:
-                raise LibraryConflictError(
-                    f"All Songs position evidence for device track "
-                    f"{device_track_id} is inconsistent"
-                )
-            position_row = position_rows[0]
-            if (type(position_row["position"]) is not int
-                    or position_row["position"] != position
-                    or int(position_row["device_track_id"]) != device_track_id):
-                raise LibraryConflictError(
-                    f"All Songs position evidence for device track "
-                    f"{device_track_id} is inconsistent"
-                )
-
-            mapping_rows = connection.execute(
-                "SELECT track_id, device_track_id, verified FROM playback_mappings "
-                "WHERE generation_id = ? AND context = 'all_songs' "
-                "AND context_name = '' AND position = ?",
-                (generation_id, position),
-            ).fetchall()
-            if not mapping_rows:
-                raise LibraryNotFoundError(
-                    f"All Songs mapping is missing for position {position}"
-                )
-            if len(mapping_rows) != 1:
-                raise LibraryConflictError(
-                    f"All Songs mapping for position {position} is inconsistent"
-                )
-            mapping = mapping_rows[0]
-            if not mapping["verified"]:
-                raise LibraryNotFoundError(
-                    f"All Songs mapping for position {position} is not verified"
-                )
-            if (int(mapping["track_id"]) != track_id
-                    or int(mapping["device_track_id"]) != device_track_id):
-                raise LibraryConflictError(
-                    f"All Songs mapping for position {position} does not match "
-                    f"device track {device_track_id}"
-                )
-
-            reported_total = generation["reported_total"]
-            if reported_total is not None and int(reported_total) != total:
-                raise LibraryConflictError(
-                    f"All Songs position total {total} does not match the "
-                    f"generation total {int(reported_total)}"
-                )
-
-            return SelectionPreview(
-                device_profile_key=profile_key,
-                generation_id=generation_id,
-                title=track_row["title_exact"],
-                device_track_id=device_track_id,
-                all_songs_position=position,
-                all_songs_total=total,
-                verified=True,
-            )
+            yield generation, profile_key, total
         finally:
             if connection.in_transaction:
                 connection.execute("ROLLBACK")
 
+    def _selection_evidence(self, generation_id, track_ids):
+        """Keep every row so missing and duplicate mappings remain detectable."""
+        evidence = {}
+        if not track_ids:
+            return evidence
+        placeholders = ",".join("?" for _ in track_ids)
+        rows = self.store.connection.execute(
+            "SELECT p.track_id, p.device_track_id, p.position, "
+            "m.track_id AS mapped_track, m.device_track_id AS mapped_device, m.verified "
+            "FROM track_positions p LEFT JOIN playback_mappings m "
+            "ON m.generation_id = p.generation_id AND m.context = p.context "
+            "AND m.context_name = p.context_name AND m.position = p.position "
+            "WHERE p.generation_id = ? AND p.context = 'all_songs' "
+            f"AND p.context_name = '' AND p.track_id IN ({placeholders})",
+            (generation_id, *track_ids),
+        )
+        for row in rows:
+            evidence.setdefault(row["track_id"], []).append(row)
+        return evidence
+
+    @staticmethod
+    def _verified_preview(generation, profile_key, total, device_track_id,
+                          track_id, position, title, evidence):
+        generation_id = int(generation["id"])
+        if position is None:
+            raise LibraryNotFoundError(
+                f"device track {device_track_id} has no All Songs position"
+            )
+        if type(position) is not int:
+            raise LibraryConflictError(
+                f"All Songs position for device track {device_track_id} "
+                "is not an integer"
+            )
+        if total <= 0 or not 0 <= position < total:
+            raise LibraryConflictError(
+                f"All Songs position {position} is outside the expected "
+                f"total {total}"
+            )
+
+        position_rows = evidence.get(track_id)
+        if not position_rows:
+            raise LibraryNotFoundError(
+                f"All Songs position evidence is missing for device track "
+                f"{device_track_id}"
+            )
+        if len(position_rows) != 1:
+            raise LibraryConflictError(
+                f"All Songs position evidence for device track "
+                f"{device_track_id} is inconsistent"
+            )
+        position_row = position_rows[0]
+        if (type(position_row["position"]) is not int
+                or position_row["position"] != position
+                or int(position_row["device_track_id"]) != device_track_id):
+            raise LibraryConflictError(
+                f"All Songs position evidence for device track "
+                f"{device_track_id} is inconsistent"
+            )
+
+        if position_row["mapped_track"] is None:
+            raise LibraryNotFoundError(
+                f"All Songs mapping is missing for position {position}"
+            )
+        if not position_row["verified"]:
+            raise LibraryNotFoundError(
+                f"All Songs mapping for position {position} is not verified"
+            )
+        if (int(position_row["mapped_track"]) != track_id
+                or int(position_row["mapped_device"]) != device_track_id):
+            raise LibraryConflictError(
+                f"All Songs mapping for position {position} does not match "
+                f"device track {device_track_id}"
+            )
+
+        reported_total = generation["reported_total"]
+        if reported_total is not None and int(reported_total) != total:
+            raise LibraryConflictError(
+                f"All Songs position total {total} does not match the "
+                f"generation total {int(reported_total)}"
+            )
+
+        return SelectionPreview(
+            device_profile_key=profile_key,
+            generation_id=generation_id,
+            title=title,
+            device_track_id=device_track_id,
+            all_songs_position=position,
+            all_songs_total=total,
+            verified=True,
+        )
     def albums(self, *, limit: int = 100, offset: int = 0,
                order: str = "catalogue") -> Page:
         return self._entities("albums", limit, offset, order)

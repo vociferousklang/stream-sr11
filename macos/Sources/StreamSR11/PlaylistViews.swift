@@ -88,6 +88,7 @@ struct PlaylistDetailView: View {
     @State private var detail: PlaylistDetail?
     @State private var loadError: String?
     @State private var isChanging = false
+    @State private var loadID = UUID()
 
     var body: some View {
         Group {
@@ -101,21 +102,26 @@ struct PlaylistDetailView: View {
         }
         .background(.pageFill)
         .navigationTitle(detail?.name ?? summary.name)
-        .task(id: model.backendSession) { await load() }
+        .task(id: model.catalogueSession) { await load() }
         // Renamed, or songs added from elsewhere.
         .onChange(of: model.playlists) { _, new in
             guard let new, let current = new.first(where: { $0.id == summary.id }),
-                  current.updatedAt != detail?.updatedAt else { return }
+                  current != detail?.summary, !isChanging else { return }
             Task { await load() }
         }
     }
 
     private func load() async {
+        let request = UUID()
+        loadID = request
         do {
-            detail = try await model.playlist(summary.id)
+            let value = try await model.playlist(summary.id)
+            guard request == loadID, !Task.isCancelled else { return }
+            detail = value
             loadError = nil
         } catch {
-            if !Task.isCancelled { loadError = error.localizedDescription }
+            guard request == loadID, !Task.isCancelled else { return }
+            loadError = error.localizedDescription
         }
     }
 
@@ -123,9 +129,15 @@ struct PlaylistDetailView: View {
     private func change(_ step: @escaping (StreamSR11APIClient) async throws -> PlaylistDetail) {
         guard !isChanging else { return }
         isChanging = true
+        let request = UUID()
+        loadID = request
         Task {
-            if let value = await model.changePlaylist(step) { detail = value }
+            let value = await model.changePlaylist(step)
             isChanging = false
+            guard loadID == request, let value else { return }
+            detail = value
+            if let current = model.playlists?.first(where: { $0.id == summary.id }),
+               current != value.summary { await load() }
         }
     }
 
@@ -202,14 +214,13 @@ struct PlaylistDetailView: View {
                 title: "Songs",
                 subtitle: "Drag to reorder · double-click to play from a song",
             )
-            RowList(items: detail.songs) { song in
-                row(song, detail: detail)
+            RowList(items: detail.songs) { index, song in
+                row(song, index: index, detail: detail)
             }
         }
     }
 
-    private func row(_ song: PlaylistSong, detail: PlaylistDetail) -> some View {
-        let index = detail.songs.firstIndex(where: { $0.entry == song.entry }) ?? 0
+    private func row(_ song: PlaylistSong, index: Int, detail: PlaylistDetail) -> some View {
         let canPlay = song.track != nil && model.connectionState.isConnected
         return HStack(spacing: 12) {
             Text("\(index + 1)")

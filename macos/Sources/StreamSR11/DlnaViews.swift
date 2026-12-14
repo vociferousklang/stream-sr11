@@ -112,7 +112,8 @@ struct DlnaListView: View {
     private var header: some View {
         if place.isAlbum {
             HStack(alignment: .bottom, spacing: 24) {
-                DlnaArtwork(key: place.art, name: place.title, artist: place.subtitle)
+                DlnaArtwork(key: place.art ?? listing.songs.lazy.compactMap(\.art).first,
+                            name: place.title, artist: place.subtitle)
                     .frame(width: 200, height: 200)
                 VStack(alignment: .leading, spacing: 8) {
                     Text(place.title)
@@ -391,6 +392,7 @@ struct DlnaArtwork: View {
     let name: String
     var artist: String? = nil
     var radius = TATheme.cardRadius
+    var cachedOnly = false
 
     @EnvironmentObject private var model: AppModel
     @State private var image: NSImage?
@@ -415,7 +417,7 @@ struct DlnaArtwork: View {
             .task(id: key) {
                 image = nil
                 guard let key else { return }
-                let loaded = await model.dlnaArt(key)
+                let loaded = await model.dlnaArt(key, cachedOnly: cachedOnly)
                 guard !Task.isCancelled else { return }
                 image = loaded
             }

@@ -126,7 +126,8 @@ private struct DlnaFavouritesSection: View {
             HStack(spacing: 12) {
                 NavigationLink(value: item.place) {
                     HStack(spacing: 12) {
-                        DlnaArtwork(key: nil, name: item.title, artist: item.artist, radius: 5)
+                        DlnaArtwork(key: model.dlnaCovers.key(for: item), name: item.title,
+                                    artist: item.artist, radius: 5, cachedOnly: true)
                             .frame(width: 38, height: 38)
                         details(item.title, [item.artist, item.serverName])
                         Spacer()
@@ -141,10 +142,9 @@ private struct DlnaFavouritesSection: View {
             .contextMenu { menu(item) }
         } else {
             HStack(spacing: 12) {
-                Image(systemName: "music.note")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.themeSecondary)
-                    .frame(width: 38)
+                DlnaArtwork(key: model.dlnaCovers.key(for: item), name: item.album ?? item.title,
+                            artist: item.artist, radius: 5, cachedOnly: true)
+                    .frame(width: 38, height: 38)
                 details(item.title, [item.artist, item.album, item.serverName])
                 Spacer(minLength: 12)
                 Text(StreamSR11Format.duration(item.durationMs))
@@ -239,12 +239,22 @@ struct AlbumCardGrid: View {
 /// Rows in a rounded panel.
 struct RowList<Item: Identifiable, Row: View>: View {
     let items: [Item]
-    @ViewBuilder let row: (Item) -> Row
+    let row: (Int, Item) -> Row
+
+    init(items: [Item], @ViewBuilder row: @escaping (Item) -> Row) {
+        self.items = items
+        self.row = { _, item in row(item) }
+    }
+
+    init(items: [Item], @ViewBuilder indexedRow: @escaping (Int, Item) -> Row) {
+        self.items = items
+        self.row = indexedRow
+    }
 
     var body: some View {
         LazyVStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                row(item)
+                row(index, item)
                 if index < items.count - 1 {
                     Divider().padding(.leading, 12)
                 }

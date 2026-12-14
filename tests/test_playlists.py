@@ -69,6 +69,15 @@ class PlaylistTests(_Case):
     def titles(self, value):
         return [song["title"] for song in value["songs"]]
 
+    def test_rapid_edits_are_visible_to_the_sidebar(self):
+        store = PlaylistStore(self.directory / "rapid.sqlite").open()
+        self.addCleanup(store.close)
+        lists = Playlists(library=self.cached, store=store)
+        value = lists.create("Rapid", album_id=self.album_id("Harbour Lights"))
+        moved = lists.move(value["id"], value["songs"][0]["entry"], 2)
+        self.assertNotEqual(value["updated_at"], moved["updated_at"])
+        self.assertEqual(moved["updated_at"], lists.summaries()["playlists"][0]["updated_at"])
+
     def test_create_rename_delete(self):
         value = self.lists.create("  Sunday   morning ")
         self.assertEqual(value["name"], "Sunday morning")

@@ -23,6 +23,31 @@ final class DlnaTests: XCTestCase {
         """)
     }
 
+    func testSessionCoversAreScopedToServerAndReset() throws {
+        let index = DlnaCoverIndex()
+        let server = DlnaServer(id: "one", name: "One", model: nil)
+        let root = DlnaPlace(server: server)
+        let albums = try listing([folder(1, kind: "album")
+            .replacingOccurrences(of: "\"art\":null", with: "\"art\":\"cover\"")])
+        index.remember(albums, in: root)
+        let album = DlnaPlace(server: server, folder: albums.folders[0])
+        let item = try XCTUnwrap(DlnaFavourite(album: album))
+        XCTAssertEqual(index.key(for: item), "cover")
+        let other = DlnaPlace(server: DlnaServer(id: "two", name: "Two", model: nil),
+                              folder: albums.folders[0])
+        XCTAssertNil(index.key(for: try XCTUnwrap(DlnaFavourite(album: other))))
+        let songs = try page("""
+        {"folders":[],"songs":[{"position":1,"id":"song","title":"One"}],
+         "other_count":0,"total":1,"next_offset":null}
+        """)
+        index.remember(songs, in: album)
+        let song = DlnaFavourite(song: songs.songs[0], in: album)
+        XCTAssertEqual(index.key(for: song), "cover")
+        index.clear()
+        XCTAssertNil(index.key(for: song))
+        XCTAssertNil(index.key(for: item))
+    }
+
     func testSong() throws {
         let song = try XCTUnwrap(page("""
         {"folders":[],"songs":[{"position":4,"id":"a/b","title":"Song","artist":"A",

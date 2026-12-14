@@ -578,6 +578,80 @@ class QueueTests(unittest.TestCase):
         self.assertTrue(state["detached"])
         self.assertEqual(len(self.controller.calls), calls)
 
+    def test_batch_preserves_order_repeats_and_checks_the_total_once(self):
+        ids = [t["device_track_id"] for t in self.tracks_a]
+        ids = [ids[1], ids[0], ids[1]]
+        statements = []
+        db = self.cached._store.connection
+        db.set_trace_callback(statements.append)
+        try:
+            entries = self.queue.entries_for_tracks(ids)
+        finally:
+            db.set_trace_callback(None)
+        self.assertEqual(sum("COUNT(*) FROM track_positions" in sql for sql in statements), 1)
+        self.assertEqual(len({e.entry_id for e in entries}), 3)
+        for entry, device_id in zip(entries, ids):
+            expected = self.queue.entry_for_track(device_id)
+            self.assertEqual(replace(entry, entry_id=expected.entry_id), expected)
+
+    def test_batch_crosses_sql_page_boundary_without_reordering(self):
+        path = self.directory / "long.sqlite"
+        library = MusicLibrary(path)
+        library.import_catalogue(_snapshot([
+            ("Long", [(f"Song {i}", "Band", {}) for i in range(505)]),
+        ]))
+        library.close()
+        cached = CachedLibrary(path, profile_key="mac-profile")
+        self.addCleanup(cached.close)
+        ids = list(range(505, 0, -1)) + [505, 1]
+        with patch.object(self.queue, "library", cached):
+            entries = self.queue.entries_for_tracks(ids)
+        self.assertEqual([entry.device_track_id for entry in entries], ids)
+        self.assertEqual([entry.all_songs_position for entry in entries], [i - 1 for i in ids])
+        self.assertTrue(all(entry.all_songs_total == 505 for entry in entries))
+
+    def test_batch_rejects_unverified_mapping(self):
+        import sqlite3
+        ids = [t["device_track_id"] for t in self.tracks_a]
+        db = sqlite3.connect(self.catalogue)
+        self.addCleanup(db.close)
+        with db:
+            db.execute("UPDATE playback_mappings SET verified=0 WHERE device_track_id=?",
+                       (ids[-1],))
+        with self.assertRaises(QueueError):
+            self.queue.entries_for_tracks(ids)
+        self.assertFalse(self.cached._store.connection.in_transaction)
+        self.assertFalse(self.controller.calls)
+
+    def test_reconnect_preserves_current_repeat_and_pauses_if_ambiguous(self):
+        a, b = [t["device_track_id"] for t in self.tracks_a[:2]]
+        entries = self.queue.entries_for_tracks([a, b, a])
+        self.queue.replace(entries)
+        self.queue.play_entry(entries[2].entry_id)
+        calls = len(self.controller.calls)
+        self.controller.current = a
+        self.queue._poll()
+        self.assertEqual(self.queue._state.current_entry_id, entries[2].entry_id)
+        self.assertEqual(len(self.controller.calls), calls)
+        self.queue.play_entry(entries[1].entry_id)
+        calls = len(self.controller.calls)
+        self.controller.connected = False
+        self.queue._poll()
+        self.controller.connected = True
+        self.controller.current = a
+        self.queue._poll()
+        self.assertTrue(self.queue.snapshot()["detached"])
+        self.assertEqual(len(self.controller.calls), calls)
+
+    def test_reconnect_does_not_claim_stale_track_ids(self):
+        self.queue.play_album(self.album_a)
+        self.queue._state.entries[0].generation_id = -1
+        self.controller.current = self.tracks_a[0]["device_track_id"]
+        calls = len(self.controller.calls)
+        self.queue._poll()
+        self.assertTrue(self.queue.snapshot()["detached"])
+        self.assertEqual(len(self.controller.calls), calls)
+
     def test_reconnect_active_queue_resyncs_without_command(self):
         self.queue.play_album(self.album_a)
         calls = len(self.controller.calls)

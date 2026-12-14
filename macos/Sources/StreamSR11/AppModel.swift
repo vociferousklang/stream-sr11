@@ -142,6 +142,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var finder: Finder = .idle
 
     @Published private(set) var dlnaSearch: DlnaSearch = .notStarted
+    let dlnaCovers = DlnaCoverIndex()
+    private var dlnaArtTasks: [String: Task<NSImage?, Never>] = [:]
     private let dlnaArtCache = NSCache<NSString, NSImage>()
     let dlnaPlayer = DlnaPlayerModel()
 
@@ -270,6 +272,7 @@ final class AppModel: ObservableObject {
     init() {
         artworkCache.countLimit = 800
         dlnaArtCache.countLimit = 800
+        dlnaArtCache.totalCostLimit = 64 * 1024 * 1024
         backend.$state
             .receive(on: RunLoop.main)
             .sink { [weak self] state in
@@ -416,6 +419,9 @@ final class AppModel: ObservableObject {
         scanMessage = nil
         finder = .idle
         dlnaSearch = .notStarted
+        dlnaArtTasks.values.forEach { $0.cancel() }
+        dlnaArtTasks.removeAll()
+        dlnaCovers.clear()
         dlnaArtCache.removeAllObjects()
         connectionRequestID = UUID()
         stopPlaybackPolling()
@@ -580,17 +586,43 @@ final class AppModel: ObservableObject {
 
     func dlnaPage(_ place: DlnaPlace, offset: Int) async throws -> DlnaPage {
         guard let api else { throw ModelError.backendUnavailable }
+        let session = backendSession
         if let problem = await findDlnaServer(place.server.id, name: place.server.name) {
             throw ModelError.message(problem)
         }
-        return try await api.browseDlna(
+        let page = try await api.browseDlna(
             server: place.server.id, objectID: place.objectID, offset: offset,
         )
+        guard session == backendSession else { throw CancellationError() }
+        dlnaCovers.remember(page, in: place)
+        return page
     }
 
-    func dlnaArt(_ key: String) async -> NSImage? {
+    func dlnaArt(_ key: String, cachedOnly: Bool = false) async -> NSImage? {
         if let cached = dlnaArtCache.object(forKey: key as NSString) { return cached }
-        guard let api, let data = try? await api.dlnaArt(key) else { return nil }
+        let session = backendSession
+        if let pending = dlnaArtTasks[key] {
+            let image = await pending.value
+            return session == backendSession ? image : nil
+        }
+        guard !cachedOnly, let api else { return nil }
+        let task = Task { () -> NSImage? in
+            guard let data = try? await api.dlnaArt(key), !Task.isCancelled else { return nil }
+            return await Self.thumbnail(data)
+        }
+        dlnaArtTasks[key] = task
+        let picture = await task.value
+        guard session == backendSession else { return nil }
+        dlnaArtTasks[key] = nil
+        if let picture {
+            let rep = picture.representations.first
+            let cost = (rep?.pixelsWide ?? 520) * (rep?.pixelsHigh ?? 520) * 4
+            dlnaArtCache.setObject(picture, forKey: key as NSString, cost: cost)
+        }
+        return picture
+    }
+
+    private static func thumbnail(_ data: Data) async -> NSImage? {
         // Servers often send the full-size cover; keep only what is shown.
         let image = await Task.detached { () -> CGImage? in
             guard let source = CGImageSourceCreateWithData(data as CFData, nil)
@@ -602,9 +634,7 @@ final class AppModel: ObservableObject {
             ] as CFDictionary)
         }.value
         guard let image else { return nil }
-        let picture = NSImage(cgImage: image, size: .zero)
-        dlnaArtCache.setObject(picture, forKey: key as NSString)
-        return picture
+        return NSImage(cgImage: image, size: .zero)
     }
 
     func forgetScanOutcome() {
@@ -850,16 +880,20 @@ final class AppModel: ObservableObject {
 
     // --- saved playlists -------------------------------------------
 
+    private var playlistListRequest = UUID()
+
     func loadPlaylists() async {
         guard let api else { return }
         let session = backendSession
+        let request = UUID()
+        playlistListRequest = request
         do {
             let value = try await api.playlists()
-            guard session == backendSession else { return }
+            guard session == backendSession, request == playlistListRequest else { return }
             playlists = value.playlists
             playlistMessage = nil
         } catch {
-            guard session == backendSession else { return }
+            guard session == backendSession, request == playlistListRequest else { return }
             playlistMessage = error.localizedDescription
         }
     }
@@ -874,6 +908,7 @@ final class AppModel: ObservableObject {
             guard session == backendSession else { return nil }
             playlistMessage = nil
             await loadPlaylists()
+            guard session == backendSession else { return nil }
             return value
         } catch {
             guard session == backendSession else { return nil }

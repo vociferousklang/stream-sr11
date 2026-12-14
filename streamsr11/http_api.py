@@ -1610,10 +1610,7 @@ class _Handler(BaseHTTPRequestHandler):
                         422, "invalid_body",
                         "device_track_ids must be a list of integers",
                     )
-                entries = [
-                    queue.entry_for_track(device_track_id)
-                    for device_track_id in device_track_ids
-                ]
+                entries = queue.entries_for_tracks(device_track_ids)
                 self._send_json(200, queue.replace(
                     entries,
                     expected_generation_id=_optional_int(

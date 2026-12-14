@@ -34,7 +34,7 @@ class PlaylistNotFound(LookupError):
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
 def clean_name(name) -> str:

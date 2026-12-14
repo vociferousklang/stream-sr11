@@ -22,6 +22,8 @@ import uuid
 from . import queue_policy
 from .queue_order import Edit, plan
 from .library import BrowseContext
+from .library_store import LibraryError
+from .cached_library import CachedLibraryStaleError
 from .service import SelectionRequest
 
 
@@ -585,14 +587,20 @@ class PlaybackQueue:
             )
         return preview
 
-    def _entry_from_track(self, track: dict, *,
+    def _entry_from_track(self, track: dict, *, preview=None,
                           album_context_name: Optional[str] = None,
                           album_context_position: Optional[int] = None,
                           album_context_total: Optional[int] = None
                           ) -> QueueEntry:
         device_track_id = int(track["device_track_id"])
-        preview = self._preview(device_track_id)
-        generation, profile = self._generation()
+        if preview is None:
+            preview = self._preview(device_track_id)
+        generation = preview.get("generation_id")
+        profile = preview.get("device_profile_key")
+        if not generation or not profile:
+            current_generation, current_profile = self._generation()
+            generation = generation or current_generation
+            profile = profile or current_profile
         return QueueEntry(
             entry_id=uuid.uuid4().hex,
             device_track_id=device_track_id,
@@ -608,8 +616,8 @@ class PlaybackQueue:
             album_context_name=album_context_name,
             album_context_position=album_context_position,
             album_context_total=album_context_total,
-            generation_id=preview.get("generation_id") or generation,
-            profile_key=preview.get("device_profile_key") or profile,
+            generation_id=generation,
+            profile_key=profile,
         )
 
     def _album_entries(self, album_id: int
@@ -659,6 +667,19 @@ class PlaybackQueue:
     def entry_for_track(self, device_track_id: int) -> QueueEntry:
         """Build one validated queue entry for a device track ID."""
         return self._track_entry(device_track_id)
+
+    def entries_for_tracks(self, device_track_ids):
+        """Reuse validation for repeats, but give each occurrence its own queue id."""
+        if not device_track_ids:
+            return []
+        try:
+            rows = self.library.queue_tracks(device_track_ids)
+        except CachedLibraryStaleError as exc:
+            raise QueueStaleError(str(exc)) from exc
+        except LibraryError as exc:
+            raise QueueError(str(exc)) from exc
+        return [self._entry_from_track(rows[key][0], preview=rows[key][1])
+                for key in device_track_ids]
 
     def _refresh_staleness(self) -> None:
         generation, profile = self._generation()
@@ -1769,10 +1790,13 @@ class PlaybackQueue:
             return
 
     def _entry_by_device_id(self, track_id: int) -> Optional[QueueEntry]:
-        for entry in self._state.entries:
-            if entry.device_track_id == track_id:
-                return entry
-        return None
+        # The same recording can occur more than once. Keep our place when
+        # reconnecting, and never guess which repeat the device moved to.
+        current = self._state.current
+        if current is not None and current.device_track_id == track_id:
+            return current
+        matches = [entry for entry in self._state.entries if entry.device_track_id == track_id]
+        return matches[0] if len(matches) == 1 else None
 
     def _resync(self, now) -> None:
         track_id = now.track_id
@@ -1783,8 +1807,9 @@ class PlaybackQueue:
                 # Restored/inactive queue: never arm or issue a command.
                 self._save()
                 return
+            self._refresh_staleness()
             matching = self._entry_by_device_id(track_id)
-            if matching is not None:
+            if matching is not None and not matching.stale:
                 self._state.current_entry_id = matching.entry_id
                 self._state.requested_entry_id = None
                 self._state.detached = False
@@ -1796,6 +1821,8 @@ class PlaybackQueue:
                 self._state.detached = True
                 self._state.detach_reason = DETACH_DEVICE_MOVED
                 self._state.message = (
+                    "cannot identify a unique current queue entry; queue paused"
+                    if any(e.device_track_id == track_id for e in self._state.entries) else
                     "device is playing a track outside the queue; queue paused"
                 )
                 self._touch()
