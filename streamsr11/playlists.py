@@ -2,13 +2,14 @@
 
 Playlists live in their own SQLite file next to favourites.  Catalogue ids
 change when the library is scanned again, so each song is kept by its title,
-artist and album, as favourites are, and matched to the current catalogue when
+artist, album and recording details, and matched to the current catalogue when
 a playlist is shown.  A song that is not in the current library is kept for
 when it returns.  Nothing here sends a device command: playing a playlist uses
 the queue's own replace and play steps.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
+import hashlib
 from pathlib import Path
 import sqlite3
 import threading
@@ -48,11 +49,53 @@ def clean_name(name) -> str:
 
 
 @dataclass(frozen=True)
+class Recording:
+    fingerprint: Optional[str]
+    device_track_id: int
+    disc: Optional[int]
+    number: Optional[int]
+    duration: Optional[int]
+    path_hash: Optional[str]
+    snapshot_only: bool = False
+
+    @classmethod
+    def from_track(cls, track, fingerprint):
+        # Use scanned metadata, not details learned later during playback.
+        path_hash = (hashlib.sha256(track.file_path.encode()).hexdigest()
+                     if track.file_path else None)
+        return cls(fingerprint, track.device_track_id, track.disc_number,
+                   track.track_number, track.duration_ms, path_hash)
+
+    def matches(self, other):
+        # Never substitute a different take just because it is now the only one.
+        return all(saved is None or saved == current for saved, current in (
+            (self.disc, other.disc), (self.number, other.number),
+            (self.duration, other.duration), (self.path_hash, other.path_hash),
+        ))
+
+
+@dataclass(frozen=True)
 class SavedSong:
     entry: int
     title: str
     artist: Optional[str]
     album: Optional[str]
+    recording: Optional[Recording] = None
+
+    def resolve(self, candidates):
+        saved = self.recording
+        if saved is None:  # Build 16 stored names only.
+            return candidates[0][0] if len(candidates) == 1 else None
+        matches = []
+        for summary, current in candidates:
+            if not saved.matches(current):
+                continue
+            if saved.fingerprint and saved.fingerprint == current.fingerprint:
+                if saved.device_track_id == current.device_track_id:
+                    return summary
+            elif not saved.snapshot_only:
+                matches.append(summary)
+        return matches[0] if len(matches) == 1 else None
 
     @property
     def key(self) -> tuple:
@@ -105,6 +148,15 @@ class PlaylistStore:
                         title TEXT NOT NULL,
                         artist TEXT,
                         album TEXT
+                    );
+                    -- Optional child rows keep the original v1 store readable
+                    -- by older builds and preserve existing entry ids and order.
+                    CREATE TABLE IF NOT EXISTS playlist_recordings (
+                        entry INTEGER PRIMARY KEY REFERENCES playlist_songs(entry)
+                            ON DELETE CASCADE,
+                        fingerprint TEXT, device_track_id INTEGER NOT NULL,
+                        disc INTEGER, number INTEGER, duration INTEGER,
+                        path_hash TEXT, snapshot_only INTEGER NOT NULL
                     );
                     CREATE INDEX IF NOT EXISTS playlist_songs_order
                         ON playlist_songs(playlist_id, position);
@@ -214,18 +266,24 @@ class PlaylistStore:
 
     def songs(self, playlist_id: int) -> list:
         return [
-            SavedSong(row["entry"], row["title"], row["artist"], row["album"])
+            SavedSong(row["entry"], row["title"], row["artist"], row["album"],
+                      Recording(row["fingerprint"], row["device_track_id"], row["disc"],
+                                row["number"], row["duration"], row["path_hash"],
+                                bool(row["snapshot_only"]))
+                      if row["device_track_id"] is not None else None)
             for row in self._execute(
-                "SELECT entry, title, artist, album FROM playlist_songs "
-                "WHERE playlist_id = ? ORDER BY position, entry",
+                "SELECT s.entry, s.title, s.artist, s.album, r.fingerprint, "
+                "r.device_track_id, r.disc, r.number, r.duration, r.path_hash, r.snapshot_only "
+                "FROM playlist_songs s LEFT JOIN playlist_recordings r USING(entry) "
+                "WHERE s.playlist_id = ? ORDER BY s.position, s.entry",
                 (playlist_id,),
             )
         ]
 
     def add(self, playlist_id: int, songs) -> int:
-        """Adds ``(title, artist, album)`` songs at the end; returns the count."""
+        """Adds selected recordings at the end; returns the count."""
         songs = list(songs)
-        if any(not title for title, _artist, _album in songs):
+        if any(not song.title for song in songs):
             raise ValueError("a song needs a title")
         self.playlist(playlist_id)
 
@@ -239,13 +297,22 @@ class PlaylistStore:
                 raise ValueError(
                     f"a playlist can hold at most {MAX_SONGS:,} songs"
                 )
-            for offset, (title, artist, album) in enumerate(songs):
+            for offset, song in enumerate(songs):
                 execute(
                     "INSERT INTO playlist_songs("
                     "playlist_id, position, title, artist, album) "
                     "VALUES (?, ?, ?, ?, ?)",
-                    (playlist_id, start + offset, title, artist, album),
+                    (playlist_id, start + offset, song.title, song.artist, song.album),
                 )
+                r = song.recording
+                if r is not None:
+                    execute(
+                        "INSERT INTO playlist_recordings(entry, fingerprint, device_track_id, "
+                        "disc, number, duration, path_hash, snapshot_only) "
+                        "VALUES (last_insert_rowid(), ?, ?, ?, ?, ?, ?, ?)",
+                        (r.fingerprint, r.device_track_id, r.disc, r.number, r.duration,
+                         r.path_hash, r.snapshot_only),
+                    )
             self._touch(execute, playlist_id)
             return count + len(songs)
 
@@ -308,7 +375,7 @@ class Playlists:
         playlist = self.store.playlist(playlist_id)
         saved = self.store.songs(playlist_id)
         found = self.library.resolve_names(
-            {("track", song.key): None for song in saved},
+            {("track", song.key): None for song in saved}, for_playlist=True,
         ) if saved else {}
         songs = []
         for song in saved:
@@ -318,8 +385,7 @@ class Playlists:
                 "title": song.title,
                 "artist": song.artist,
                 "album": song.album,
-                # Nil when the current library does not have this song.
-                "track": matches[0] if matches else None,
+                "track": song.resolve(matches),
             })
         playlist["songs"] = songs
         playlist["count"] = len(songs)
@@ -361,11 +427,16 @@ class Playlists:
         return self.detail(playlist_id)
 
     def _songs(self, track_ids, album_id) -> list:
-        """Names to save for catalogue songs, then an album's in its order."""
+        if not track_ids and album_id is None:
+            return []
         songs = []
-        for track_id in track_ids:
-            songs.append(self.library.favourite_names("track", track_id))
-        if album_id is not None:
-            for track in self.library.album(album_id)["tracks"]:
-                songs.append((track["title"], track["artist"], track["album"]))
+        for selected, candidates in self.library.playlist_selection(track_ids, album_id):
+            track, identity = next(pair for pair in candidates if pair[0]["id"] == selected)
+            # If two copies are identical even by metadata, only the original
+            # catalogue can tell us which device id the listener chose.
+            if any(other["id"] != selected and identity.matches(recording)
+                   for other, recording in candidates):
+                identity = replace(identity, snapshot_only=True)
+            songs.append(SavedSong(0, track["title"], track["artist"], track["album"],
+                                   identity))
         return songs

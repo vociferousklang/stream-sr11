@@ -138,6 +138,73 @@ class PlaylistTests(_Case):
         self.assertIsNone(value["songs"][3]["track"])
         self.assertEqual(value["missing_count"], 1)
 
+    def test_selected_take_survives_reopening_rescan_and_temporary_removal(self):
+        first = ("Song", "Artist", {"track_number": 1, "duration_ms": 120000})
+        second = ("Song", "Artist", {"track_number": 2, "duration_ms": 240000})
+        original = self.open_library("takes.sqlite", [("Record", [first, second])])
+        lists = Playlists(library=original, store=self.store)
+        selected = self.tracks("Record", original)[1]["id"]
+        value = lists.create("Mix", [selected])
+        self.assertEqual(value["songs"][0]["track"]["id"], selected)
+        value = lists.add(value["id"], album_id=self.album_id("Record", original))
+        self.assertEqual([s["track"]["duration_ms"] for s in value["songs"]],
+                         [240000, 120000, 240000])
+        self.store.close()
+        self.store.open()
+        self.assertEqual(lists.detail(value["id"]), value)
+        lists.library = self.open_library("gone.sqlite", [("Record", [first])])
+        missing = lists.detail(value["id"])
+        self.assertEqual(missing["missing_count"], 2)
+        self.assertIsNone(missing["songs"][0]["track"])
+        lists.library = self.open_library("back.sqlite", [("Record", [second, first])])
+        restored = lists.detail(value["id"])
+        self.assertEqual([s["track"]["device_track_id"] for s in restored["songs"]],
+                         [1, 2, 1])
+
+    def test_each_recording_hint_distinguishes_takes_after_ids_change(self):
+        for field, a, b in (("disc_number", 1, 2), ("track_number", 1, 2),
+                            ("duration_ms", 120000, 240000),
+                            ("file_path", "/example/first", "/example/second")):
+            with self.subTest(field=field):
+                pair = [("Song", "Artist", {field: v}) for v in (a, b)]
+                lib = self.open_library(field + ".sqlite", [("Record", pair)])
+                lists = Playlists(library=lib, store=self.store)
+                value = lists.create("Mix", [self.tracks("Record", lib)[1]["id"]])
+                lists.library = self.open_library(field + "-new.sqlite",
+                                                  [("Record", pair[::-1])])
+                result = lists.detail(value["id"])
+                self.assertEqual(result["songs"][0]["track"]["device_track_id"], 1)
+                self.assertNotIn("/example/", json.dumps(result))
+                self.assertNotIn("path_hash", json.dumps(result))
+        self.store.close()
+        self.assertNotIn(b"/example/", self.store.path.read_bytes())
+
+    def test_identical_takes_use_device_id_only_in_original_catalogue(self):
+        song = ("Song", "Artist", {})
+        lib = self.open_library("same.sqlite", [("Record", [song, song])])
+        lists = Playlists(library=lib, store=self.store)
+        value = lists.create("Mix", [self.tracks("Record", lib)[1]["id"]])
+        self.assertEqual(value["songs"][0]["track"]["device_track_id"], 2)
+        lists.library = self.open_library("one.sqlite", [("Record", [song])])
+        self.assertIsNone(lists.detail(value["id"])["songs"][0]["track"])
+
+    def test_build_16_rows_preserve_order_and_never_guess_between_takes(self):
+        value = self.lists.create("Legacy", album_id=self.album_id("Harbour Lights"))
+        self.store.close()
+        db = sqlite3.connect(self.store.path)
+        db.execute("DROP TABLE playlist_recordings")  # original Build 16 schema
+        db.close()
+        self.store.open()
+        self.assertEqual(self.lists.detail(value["id"]), value)
+        rows = ALBUMS[0][1]
+        self.lists.library = self.open_library("more.sqlite", [
+            ("Harbour Lights", rows + [rows[0]]),
+        ])
+        result = self.lists.detail(value["id"])
+        self.assertEqual(self.titles(result), self.titles(value))
+        self.assertEqual(result["missing_count"], 1)
+        self.assertIsNone(result["songs"][0]["track"])
+
     def test_unknown_songs_add_nothing(self):
         value = self.lists.create("Mix")
         with self.assertRaises(Exception):

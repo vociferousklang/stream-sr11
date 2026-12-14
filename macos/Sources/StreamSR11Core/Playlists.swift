@@ -31,7 +31,7 @@ public struct PlaylistSong: Codable, Equatable, Identifiable, Sendable {
     public let title: String
     public let artist: String?
     public let album: String?
-    /// Nil when the current library does not have this song; it is kept.
+    /// Nil if the saved recording is missing or ambiguous.
     public let track: TrackSummary?
 
     public var id: Int { entry }

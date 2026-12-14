@@ -191,7 +191,7 @@ struct PlaylistDetailView: View {
             parts.append(StreamSR11Format.duration(detail.durationMs))
         }
         if detail.missingCount > 0 {
-            parts.append("\(detail.missingCount) not in the current library")
+            parts.append("\(detail.missingCount) unavailable")
         }
         return parts.joined(separator: " · ")
     }
@@ -237,10 +237,10 @@ struct PlaylistDetailView: View {
             .opacity(song.track == nil ? 0.55 : 1)
             Spacer()
             if song.track == nil {
-                Text("Not in library")
+                Text("Unavailable")
                     .font(.caption2)
                     .foregroundStyle(.themeSecondary)
-                    .help("Kept for when this song is back on the SR11's drive")
+                    .help("No unique match in the library. If several recordings share this name, remove this entry and add the intended recording again.")
             }
             Text(StreamSR11Format.duration(song.track?.durationMs))
                 .font(.system(size: 12))

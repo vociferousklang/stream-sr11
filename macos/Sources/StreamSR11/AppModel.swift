@@ -904,14 +904,23 @@ final class AppModel: ObservableObject {
     }
 
     /// Replaces the play queue by the playlist's songs and plays from one.
-    /// Songs not in the current library are left out.
+    /// Skip missing or ambiguous recordings.
     func playPlaylist(_ playlist: PlaylistDetail, from entry: Int? = nil) async {
         let tracks = playlist.playable
         guard !tracks.isEmpty else {
-            playlistMessage = "None of these songs are in the current library."
+            playlistMessage = "None of these recordings could be matched to the current library."
             return
         }
-        let start = entry.flatMap { playlist.playableIndex(of: $0) } ?? 0
+        let start: Int
+        if let entry {
+            guard let index = playlist.playableIndex(of: entry) else {
+                playlistMessage = "This recording is unavailable."
+                return
+            }
+            start = index
+        } else {
+            start = 0
+        }
         await queueCommand { api in
             let snapshot = try await api.queueReplace(
                 deviceTrackIDs: tracks.map(\.deviceTrackId),

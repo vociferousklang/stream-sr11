@@ -20,6 +20,7 @@ from .genre_groups import combined_groups
 from .library_query import LibraryQuery
 from .library_search import RELATED, FoldedText, SearchQuery
 from .library_store import LibraryNotFoundError, LibraryStore
+from .playlists import Recording
 from .user_library import entry_key
 
 
@@ -516,7 +517,27 @@ class CachedLibrary:
         self._name_index = index
         return index
 
-    def resolve_names(self, wanted) -> dict:
+    def playlist_selection(self, track_ids, album_id):
+        """Resolve selections and their same-name alternatives in one generation."""
+        with self._lock:
+            self._ensure_generation()
+            generation = self._stats.generation_id
+            ids = list(track_ids)
+            if album_id is not None:
+                ids.extend(item["id"] for item in self.album(album_id)["tracks"])
+            keys = []
+            for start in range(0, len(ids), 500):
+                batch = ids[start:start + 500]
+                rows = self._query.tracks_by_ids(batch)
+                if len(rows) != len(batch):
+                    raise CachedLibraryNotFound("track not found")
+                keys.extend(("track", entry_key("track", t.title, t.artist, t.album))
+                            for t in rows)
+            found = self.resolve_names(dict.fromkeys(keys), for_playlist=True)
+            self._check_generation(generation)
+            return [(item_id, found[key]) for item_id, key in zip(ids, keys)]
+
+    def resolve_names(self, wanted, *, for_playlist=False) -> dict:
         """Map ``(kind, key)`` pairs to summaries of the matching entries."""
         with self._lock:
             self._ensure_generation()
@@ -534,7 +555,13 @@ class CachedLibrary:
                 for track in self._query.tracks_by_ids(
                     track_ids[start:start + 500],
                 ):
-                    tracks[track.id] = self._track_summary(track)
+                    summary = self._track_summary(track)
+                    if for_playlist:
+                        # Keep private matching data separate from API summaries.
+                        identity = Recording.from_track(track, self._stats.fingerprint)
+                        tracks[track.id] = (summary, identity)
+                    else:
+                        tracks[track.id] = summary
             found = {}
             for (kind, key), values in ids.items():
                 if kind == "album":
