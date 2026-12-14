@@ -71,7 +71,7 @@ struct ListeningRoomView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if let status {
+                if let status, status != .offline {
                     StatusChip(status: status)
                 }
             }
@@ -424,6 +424,9 @@ private struct UpNextCard: View {
         }
         guard let queue = model.queue, !queue.entries.isEmpty else { return "No queue" }
         let count = queue.entries.count
+        if !model.connectionState.isConnected || queue.uncertain {
+            return "\(count) track\(count == 1 ? "" : "s")"
+        }
         return "\(count) track\(count == 1 ? "" : "s") · \(queue.active ? "queue active" : "queue not playing")"
     }
 
