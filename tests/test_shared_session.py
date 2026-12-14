@@ -973,7 +973,12 @@ class SharedLoopbackRenewalTests(unittest.TestCase):
 
             def next_message():
                 while not pending:
-                    data = conn.recv(4096)
+                    try:
+                        data = conn.recv(4096)
+                    except ConnectionResetError:
+                        # The client may close with unread progress frames
+                        # still queued, which resets instead of a clean EOF.
+                        return None
                     if not data:
                         return None
                     pending.extend(decoder.feed(data))
