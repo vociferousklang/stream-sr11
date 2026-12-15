@@ -36,13 +36,18 @@ echo "== Release build =="
 # Keep the builder's folder names out of the finished program.
 swift build -c release --product StreamSR11 \
     -Xswiftc -file-prefix-map -Xswiftc "$ROOT=." \
-    -Xswiftc -gnone
+    -Xswiftc -g
 
 mkdir -p "$OUTPUT"
 STAGE="$(mktemp -d "$OUTPUT/stage.XXXXXX")"
 APP="$STAGE/Stream SR11.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/backend/tools"
-cp "$DIR/.build/release/StreamSR11" "$APP/Contents/MacOS/StreamSR11"
+BUILD_BINARY="$DIR/.build/release/StreamSR11"
+DSYM="$STAGE/StreamSR11.dSYM"
+# Collect the DWARF information before stripping the distributable binary.
+xcrun dsymutil "$BUILD_BINARY" -o "$DSYM"
+xcrun dwarfdump --verify "$DSYM"
+cp "$BUILD_BINARY" "$APP/Contents/MacOS/StreamSR11"
 strip -S -x "$APP/Contents/MacOS/StreamSR11"
 cp "$DIR/Info.plist" "$APP/Contents/Info.plist"
 mkdir "$APP/Contents/Resources/backend/streamsr11"
@@ -123,6 +128,47 @@ if grep -rqF "$HOME" "$APP"; then
     echo "The app contains your home folder's path; not finishing the build." >&2
     exit 1
 fi
+
+# Keep symbols separate from the public release output. Verify the UUIDs
+# of the final signed executable against the dSYM, including architecture.
+BIN_UUIDS="$(xcrun dwarfdump --uuid "$APP/Contents/MacOS/StreamSR11" | awk '{print $2, $3}' | LC_ALL=C sort)"
+SYM_UUIDS="$(xcrun dwarfdump --uuid "$DSYM" | awk '{print $2, $3}' | LC_ALL=C sort)"
+if [ -z "$BIN_UUIDS" ] || [ "$BIN_UUIDS" != "$SYM_UUIDS" ]; then
+    echo "Missing or mismatched crash symbols; refusing to finish the build." >&2
+    exit 1
+fi
+# UUIDs are hexadecimal identifiers, not user or device identifiers.
+SYMBOL_KEY="$(printf '%s\n' "$BIN_UUIDS" | awk '{print $1}' | paste -sd _ -)"
+mkdir -p "$DIR/build/private-symbols"
+# A fresh private directory also preserves symbols from repeated builds.
+SYMBOL_DIR="$(mktemp -d "$DIR/build/private-symbols/$SYMBOL_KEY.XXXXXX")"
+chmod 700 "$SYMBOL_DIR"
+mv "$DSYM" "$SYMBOL_DIR/StreamSR11.dSYM"
+# Prove the symbols resolve a real address in this build: the app's entry point.
+MAIN_ADDR="$(nm "$BUILD_BINARY" | awk '$3 == "_main" { print "0x" $1 }')"
+RESOLVED="$(xcrun atos -arch arm64 -o "$SYMBOL_DIR/StreamSR11.dSYM/Contents/Resources/DWARF/StreamSR11" "$MAIN_ADDR" 2>/dev/null || true)"
+case "$RESOLVED" in
+    main*) ;;
+    *) echo "The saved symbols do not resolve this build's entry point; refusing to finish." >&2; exit 1 ;;
+esac
+# Record what the symbols belong to, so a crash report can be matched later.
+{
+    echo "version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
+    echo "build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")"
+    echo "commit=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
+    echo "uncommitted_changes=$(git -C "$ROOT" status --porcelain 2>/dev/null | grep -c . || true)"
+    echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "swift=$(swift --version 2>/dev/null | sed -n 1p)"
+    echo "uuids=$BIN_UUIDS"
+    echo "executable_sha256=$(shasum -a 256 "$APP/Contents/MacOS/StreamSR11" | cut -d' ' -f1)"
+    echo "dwarf_sha256=$(shasum -a 256 "$SYMBOL_DIR/StreamSR11.dSYM/Contents/Resources/DWARF/StreamSR11" | cut -d' ' -f1)"
+    echo "release_output=$OUTPUT"
+} > "$SYMBOL_DIR/build-info.txt"
+# The symbols stay on this Mac, but report any builder paths they still hold.
+if grep -qF "$HOME" "$SYMBOL_DIR/StreamSR11.dSYM/Contents/Resources/DWARF/StreamSR11"; then
+    echo "Note: the private symbols contain this Mac's home folder path (they are never shipped)."
+fi
+echo "Private crash symbols: $SYMBOL_DIR/StreamSR11.dSYM"
 
 FINAL="$OUTPUT/Stream SR11.app"
 if [ -e "$FINAL" ]; then

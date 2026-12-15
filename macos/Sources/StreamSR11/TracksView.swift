@@ -3,6 +3,7 @@ import StreamSR11Core
 
 struct TracksView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.schemePalette) private var palette
     @State private var selection: TrackSummary.ID?
 
     var body: some View {
@@ -18,8 +19,11 @@ struct TracksView: View {
                     )
                 }
             } else {
+                // Resolve the shared model here, where the environment is
+                // known to be present, and hand it to every table cell.
+                let cells = TableCellEnvironment(model: model, palette: palette)
                 GeometryReader { proxy in
-                    trackTable(width: proxy.size.width)
+                    trackTable(width: proxy.size.width, cells: cells)
                 }
             }
             footer
@@ -43,35 +47,38 @@ struct TracksView: View {
         }
     }
 
-    private func trackTable(width: CGFloat) -> some View {
+    private func trackTable(width: CGFloat, cells: TableCellEnvironment) -> some View {
+        let model = cells.model
         // Separate layouts also work on macOS 14.0–14.3, before optional columns.
-        Group {
+        return Group {
             if width < 860 {
                 Table(model.tracks, selection: $selection) {
-                    titleColumns(compact: true)
-                    durationColumn
+                    titleColumns(compact: true, cells: cells)
+                    durationColumn(cells: cells)
                 }
             } else if width < 1040 {
                 Table(model.tracks, selection: $selection) {
-                    titleColumns(compact: false)
-                    artistColumns
-                    durationColumn
+                    titleColumns(compact: false, cells: cells)
+                    artistColumns(cells: cells)
+                    durationColumn(cells: cells)
                 }
             } else {
                 Table(model.tracks, selection: $selection) {
-                    titleColumns(compact: false)
-                    artistColumns
-                    durationColumn
+                    titleColumns(compact: false, cells: cells)
+                    artistColumns(cells: cells)
+                    durationColumn(cells: cells)
                     TableColumn("Quality") { track in
                         Text(StreamSR11Format.quality(track) ?? "—")
                             .font(.caption)
                             .foregroundStyle(.themeSecondary)
+                            .modifier(cells)
                     }
                     .width(120)
                     TableColumn("Bitrate") { track in
                         Text(StreamSR11Format.bitrate(track.bitRateKbps) ?? "—")
                             .font(.caption)
                             .foregroundStyle(.themeSecondary)
+                            .modifier(cells)
                     }
                     .width(90)
                 }
@@ -82,48 +89,55 @@ struct TracksView: View {
         .contextMenu(
             forSelectionType: TrackSummary.ID.self,
         ) { selection in
-            Button("Play") {
-                playSelection(selection)
-            }
-            .disabled(selection.isEmpty || !model.canPlay)
-            Button("Play Next") {
-                if let track = selectedTrack(selection) {
-                    Task { await model.playNext(track) }
+            // The menu belongs to the table, so it gets the same protection.
+            Group {
+                Button("Play") {
+                    Self.playSelection(selection, model: model)
                 }
-            }
-            .disabled(selection.isEmpty)
-            Button("Add to Queue") {
-                if let track = selectedTrack(selection) {
-                    Task { await model.addTrackToQueue(track) }
+                .disabled(selection.isEmpty || !model.canPlay)
+                Button("Play Next") {
+                    if let track = Self.selectedTrack(selection, model: model) {
+                        Task { await model.playNext(track) }
+                    }
                 }
+                .disabled(selection.isEmpty)
+                Button("Add to Queue") {
+                    if let track = Self.selectedTrack(selection, model: model) {
+                        Task { await model.addTrackToQueue(track) }
+                    }
+                }
+                .disabled(selection.isEmpty)
+                AddToPlaylistMenu(addition: PlaylistAddition(
+                    trackIDs: Self.orderedIDs(selection, model: model),
+                    label: selection.count == 1
+                        ? Self.selectedTrack(selection, model: model)?.title
+                        : "\(selection.count) songs",
+                ))
             }
-            .disabled(selection.isEmpty)
-            AddToPlaylistMenu(addition: PlaylistAddition(
-                trackIDs: orderedIDs(selection),
-                label: selection.count == 1
-                    ? selectedTrack(selection)?.title
-                    : "\(selection.count) songs",
-            ))
+            .modifier(cells)
         } primaryAction: { selection in
-            playSelection(selection)
+            Self.playSelection(selection, model: model)
         }
     }
 
     @TableColumnBuilder<TrackSummary, Never>
-    private func titleColumns(compact: Bool) -> some TableColumnContent<TrackSummary, Never> {
+    private func titleColumns(compact: Bool, cells: TableCellEnvironment) -> some TableColumnContent<TrackSummary, Never> {
         TableColumn("#") { track in
-            Text(number(track))
+            Text(Self.number(track))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.themeSecondary)
                 .monospacedDigit()
+                .modifier(cells)
         }
         .width(36)
         TableColumn("Play") { track in
             PlayTrackButton(track: track)
+                .modifier(cells)
         }
         .width(34)
         TableColumn("♥") { track in
             FavouriteButton(kind: .track, id: track.id)
+                .modifier(cells)
         }
         .width(28)
         TableColumn("Title") { track in
@@ -141,24 +155,27 @@ struct TracksView: View {
                 .padding(.vertical, compact ? 4 : 0)
             }
             .help([track.title, track.artist, track.album].compactMap { $0 }.joined(separator: " · "))
+            .modifier(cells)
         }
         .width(min: 200, ideal: 300)
     }
 
     @TableColumnBuilder<TrackSummary, Never>
-    private var artistColumns: some TableColumnContent<TrackSummary, Never> {
+    private func artistColumns(cells: TableCellEnvironment) -> some TableColumnContent<TrackSummary, Never> {
         TableColumn("Artist", value: \.artist)
         TableColumn("Album") { track in
             Text(track.album ?? "—")
                 .foregroundStyle(.themeSecondary)
+                .modifier(cells)
         }
     }
 
     @TableColumnBuilder<TrackSummary, Never>
-    private var durationColumn: some TableColumnContent<TrackSummary, Never> {
+    private func durationColumn(cells: TableCellEnvironment) -> some TableColumnContent<TrackSummary, Never> {
         TableColumn("Duration") { track in
             Text(StreamSR11Format.duration(track.durationMs))
                 .monospacedDigit()
+                .modifier(cells)
         }
         .width(66)
     }
@@ -183,26 +200,45 @@ struct TracksView: View {
         .background(.themePanel)
     }
 
-    private func selectedTrack(_ selection: Set<TrackSummary.ID>) -> TrackSummary? {
+    private static func selectedTrack(_ selection: Set<TrackSummary.ID>, model: AppModel) -> TrackSummary? {
         guard let id = selection.first else { return nil }
         return model.tracks.first(where: { $0.id == id })
     }
 
     /// The chosen songs in the order the table shows them.
-    private func orderedIDs(_ selection: Set<TrackSummary.ID>) -> [Int] {
+    private static func orderedIDs(_ selection: Set<TrackSummary.ID>, model: AppModel) -> [Int] {
         model.tracks.filter { selection.contains($0.id) }.map(\.id)
     }
 
-    private func playSelection(_ selection: Set<TrackSummary.ID>) {
-        guard model.canPlay, let track = selectedTrack(selection) else { return }
+    @MainActor
+    private static func playSelection(_ selection: Set<TrackSummary.ID>, model: AppModel) {
+        guard model.canPlay, let track = selectedTrack(selection, model: model) else { return }
         Task { await model.selectTrack(track) }
     }
 
-    private func number(_ track: TrackSummary) -> String {
+    private static func number(_ track: TrackSummary) -> String {
         guard let number = track.trackNumber else { return "·" }
         if let disc = track.discNumber, disc > 1 {
             return "\(disc)-\(number)"
         }
         return "\(number)"
+    }
+}
+
+/// Gives a table cell or table menu the window's shared model and theme.
+///
+/// On macOS 27.3, scrolling a `Table` can update a cell while the objects
+/// injected above the table are missing from it. A cell that then reads
+/// `@EnvironmentObject` traps (the Build 18 crash, in `ArtworkImage`).
+/// Injecting the same instance inside each cell keeps it available. This
+/// never creates a second model. `macos/ui-checks` reproduces the fault.
+struct TableCellEnvironment: ViewModifier {
+    let model: AppModel
+    let palette: SchemePalette
+
+    func body(content: Content) -> some View {
+        content
+            .environmentObject(model)
+            .environment(\.schemePalette, palette)
     }
 }

@@ -8,6 +8,7 @@
 - Batch queue preparation, refresh rapid edits and reduce work while scrolling.
 - Keep the current repeat on reconnect and pause if a safe match is unavailable.
 - Share DLNA artwork requests and reuse cached covers in Favourites.
+- Fix a crash while scrolling Tracks, where a song row could lose the app's shared state. Builds also keep private crash symbols on the builder's Mac.
 
 See the [release notes](docs/release-notes-0.4.1.md).
 
