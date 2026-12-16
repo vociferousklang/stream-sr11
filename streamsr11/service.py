@@ -8,6 +8,7 @@ adapter can map these typed operations without reimplementing device logic.
 from collections import deque
 from dataclasses import dataclass, replace
 from enum import Enum
+import os
 import threading
 import time
 from pathlib import Path
@@ -548,6 +549,7 @@ class StreamSR11Service:
         self._state = ServiceState.STOPPED
         self._last_error = None
         self._last_command = None
+        self._journal_read = None
         self._operation_lock = threading.Lock()
         self._events_lock = threading.Lock()
         self._subscriptions = set()
@@ -1417,7 +1419,29 @@ class StreamSR11Service:
 
     # --- journal -------------------------------------------------------
 
+    def _journal_signature(self):
+        """Changes whenever the journal file or its folder's access does.
+
+        Every journal write replaces the file, so an unchanged signature means
+        unchanged contents.
+        """
+        path = self.config.journal_path
+        try:
+            info = os.lstat(path)
+            folder = os.stat(path.parent)
+        except OSError:
+            return None
+        return (info.st_dev, info.st_ino, info.st_mode, info.st_size,
+                info.st_mtime_ns, info.st_ctime_ns, folder.st_mode)
+
     def _journal(self):
+        # Asked several times a second: the file is only read and checked
+        # again after it has changed.
+        signature = self._journal_signature()
+        known = self._journal_read
+        if known is not None and signature is not None and known[0] == signature:
+            return known[1]
+        self._journal_read = None
         try:
             store = DurableUncertaintyStore(
                 self.config.journal_path, scope=self.config.scope,
@@ -1443,13 +1467,18 @@ class StreamSR11Service:
                                        IntentState.RECONCILED)
                         and i.durable is False
                     ), None)
-                return (
+                result = (
                     store.revision,
                     store.has_pending_commit,
                     ledger.has_blocking_uncertainty(),
                     summaries,
                     pending_intent,
                 )
+                # Still holding the lock, so no command can write in between.
+                if signature is not None \
+                        and self._journal_signature() == signature:
+                    self._journal_read = (signature, result)
+                return result
             finally:
                 store.close()
         except BaseException as exc:

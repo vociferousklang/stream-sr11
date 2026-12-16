@@ -97,6 +97,38 @@ class PersistenceTests(unittest.TestCase):
         self.assertTrue(ledger.has_blocking_uncertainty())
         reopened.close()
 
+    def test_barrier_drops_only_old_finished_commands(self):
+        def row(number, state, durable=None):
+            return {
+                'intent_id': f'i{number}', 'kind': 'playback_write',
+                'state': state, 'description': 'toggle',
+                'request_id': f'r{number}', 'created_wall': float(number),
+                'attempt_count': int(state not in ('created',
+                                                   'rejected_before_send')),
+                'durable': durable,
+            }
+        store = self.new_store().initialize_new()
+        document = store._document
+        store.close()
+        rows = [
+            row(0, 'created'),
+            row(1, 'uncertain'),
+            row(2, 'confirmed', False),
+            row(3, 'rejected_before_send'),
+        ] + [row(n, 'confirmed', True) for n in range(4, 10)]
+        document['ledger']['intents'] = rows
+        self.write_raw(json.dumps(document).encode())
+        with patch('streamsr11.persistence.FINISHED_HISTORY', 3), \
+                self.new_store() as store:
+            before = store.load_ledger().blocking_intents()
+            store.startup_barrier()
+            self.assertEqual(store.load_ledger().blocking_intents(), before)
+        with self.new_store() as store:
+            self.assertEqual(
+                [item.intent_id for item in store.load_ledger().snapshot()],
+                ['i0', 'i1', 'i2', 'i7', 'i8', 'i9'],
+            )
+
     def test_missing_store_requires_explicit_initialization(self):
         store = self.new_store()
         with self.assertRaises(StoreMissingError):

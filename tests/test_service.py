@@ -1,12 +1,14 @@
 """Offline tests for the transport-independent Stream SR11 application service."""
 from dataclasses import replace
 import json
+import os
 import socket
 import tempfile
 import threading
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from tests.test_attached import Loopback, PLAYING, send_frame
 from tests.support import initialize_journal
@@ -352,6 +354,42 @@ class ServiceTests(unittest.TestCase):
                 service._translate(StoreLockedError('locked')),
                 ServiceJournalBusy,
             )
+
+    def test_unchanged_journal_is_read_once_and_every_change_is_seen(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service, shared, journal = make_service(directory)
+            service.start()
+            self.addCleanup(service.shutdown)
+            first = service.status()
+            opened = []
+            original = DurableUncertaintyStore.open
+
+            def counting(store):
+                opened.append(store)
+                return original(store)
+
+            with patch.object(DurableUncertaintyStore, 'open', counting):
+                for _ in range(5):
+                    self.assertEqual(service.status(), first)
+                    self.assertTrue(service.uncertainty().available)
+            self.assertEqual(opened, [])
+
+            with DurableUncertaintyStore(journal, scope='test') as store:
+                store.startup_barrier()
+                store.record_before_transmission(TransmissionRecord(
+                    intent_id='sent', kind=CommandKind.PLAYBACK_WRITE,
+                    description='toggle', generation=1, recorded_wall=1.0,
+                    request_id='sent',
+                ))
+                # A command still owns the journal: never an old answer.
+                self.assertFalse(service.uncertainty().available)
+            self.assertTrue(service.status().blocking_uncertainty)
+            self.assertEqual(
+                [item.request_id for item in service.uncertainty().blocking],
+                ['sent'],
+            )
+            os.chmod(journal, 0o644)
+            self.assertFalse(service.status().journal_available)
 
     def test_duplicate_request_is_translated_and_observation_restored(self):
         with tempfile.TemporaryDirectory() as directory:

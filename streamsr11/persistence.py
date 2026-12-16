@@ -105,6 +105,10 @@ class StoreRecoveryRequiredError(PersistenceError):
 WRITER_LOCK_TIMEOUT = 2.0
 WRITER_LOCK_POLL = 0.01
 
+# How many finished commands the journal keeps.  It is read in full for every
+# command, so without a limit each one gets slower over months of use.
+FINISHED_HISTORY = 300
+
 
 class DurableUncertaintyStore(UncertaintyPersistence):
     """Versioned JSON journal with staged outcomes and lifetime locking."""
@@ -249,13 +253,17 @@ class DurableUncertaintyStore(UncertaintyPersistence):
             self._startup_barrier_ok = False
 
     def startup_barrier(self):
-        """Require a successful no-op durable write before journal-backed writes."""
+        """Require a successful durable write before journal-backed writes.
+
+        The write also drops the oldest finished commands beyond
+        ``FINISHED_HISTORY``; it changes nothing else.
+        """
         with self._mutex:
             self._require_open()
             if self.has_pending_commit:
                 raise StoreRecoveryRequiredError('pending outcome commit requires recovery')
             document = self._make_document(
-                deepcopy(self._document['ledger']),
+                self._without_old_finished(deepcopy(self._document['ledger'])),
                 revision=self._document['revision'] + 1,
             )
             self._write_document(document)
@@ -398,6 +406,30 @@ class DurableUncertaintyStore(UncertaintyPersistence):
             return intent
 
     # --- document handling --------------------------------------------
+
+    @staticmethod
+    def _row_finished(row):
+        """Certainly over: never sent, or resolved and durably recorded."""
+        state = row.get('state')
+        if state == IntentState.REJECTED_BEFORE_SEND.value:
+            return True
+        return (state in (IntentState.CONFIRMED.value,
+                          IntentState.RECONCILED.value)
+                and row.get('durable') is True)
+
+    @classmethod
+    def _without_old_finished(cls, ledger: dict) -> dict:
+        """Keep every unfinished command and the newest finished ones."""
+        rows = ledger['intents']
+        surplus = sum(map(cls._row_finished, rows)) - FINISHED_HISTORY
+        kept = []
+        for row in rows:
+            if surplus > 0 and cls._row_finished(row):
+                surplus -= 1
+            else:
+                kept.append(row)
+        ledger['intents'] = kept
+        return ledger
 
     @staticmethod
     def _row_blocks(row):
