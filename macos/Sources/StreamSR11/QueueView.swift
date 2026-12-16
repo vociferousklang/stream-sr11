@@ -217,7 +217,7 @@ struct QueueView: View {
                 title: "Tracks",
                 subtitle: "Drag to reorder · double-click to play",
             )
-            VStack(spacing: 0) {
+            LazyVStack(spacing: 0) {
                 ForEach(Array(queue.entries.enumerated()), id: \.element.entryId) { index, entry in
                     row(entry, index: index, queue: queue)
                     if index < queue.entries.count - 1 {

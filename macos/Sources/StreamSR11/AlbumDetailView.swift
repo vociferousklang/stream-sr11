@@ -119,7 +119,7 @@ struct AlbumDetailView: View {
                 title: "Tracks",
                 subtitle: "\(tracks.count) tracks",
             )
-            VStack(spacing: 0) {
+            LazyVStack(spacing: 0) {
                 ForEach(Array(tracks.enumerated()), id: \.element.id) { index, track in
                     trackRow(track, index: index)
                     if openTracks.contains(track.id) {

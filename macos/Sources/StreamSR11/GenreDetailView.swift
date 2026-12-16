@@ -72,7 +72,7 @@ struct GenreDetailView: View {
                     ? "Showing \(tracks.count) of \(total)"
                     : "\(tracks.count) tracks",
             )
-            VStack(spacing: 0) {
+            LazyVStack(spacing: 0) {
                 ForEach(Array(tracks.enumerated()), id: \.element.id) { index, track in
                     HStack(spacing: 12) {
                         PlayTrackButton(track: track)
