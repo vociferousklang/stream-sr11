@@ -83,6 +83,10 @@ class DeviceFolder:
         return self.root / "song-details.sqlite"
 
     @property
+    def album_info_db(self) -> Path:
+        return self.root / "album-info.sqlite"
+
+    @property
     def journal(self) -> Path:
         return self.root / "journal.json"
 

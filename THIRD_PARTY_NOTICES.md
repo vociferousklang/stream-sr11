@@ -49,6 +49,7 @@ the project will provide the source.
 - Python includes the HACL* cryptographic code, copyright © 2016-2022 INRIA, CMU and Microsoft Corporation and © 2022-2023 HACL* Contributors, under the MIT licence (full text in `python-components.txt`).
 - This software is based in part on the work of the Independent JPEG Group.
 - Album information comes from MusicBrainz (https://musicbrainz.org), and covers from the Cover Art Archive (https://coverartarchive.org).
+- Album introductions come from Wikipedia (https://en.wikipedia.org) under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). The app shows each one with a link to its article.
 
 Cover-art searches use MusicBrainz and the Cover Art Archive. Those services and
 the covers they return have their own terms and owners. Covers belong to their

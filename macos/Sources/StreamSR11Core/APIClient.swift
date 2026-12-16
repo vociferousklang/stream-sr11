@@ -433,6 +433,28 @@ public final class StreamSR11APIClient: @unchecked Sendable {
         )
     }
 
+    /// The saved copy only; this never goes online.
+    public func albumInfo(albumID: Int) async throws -> AlbumInfoAnswer {
+        try await get("/v1/local/album-info/\(albumID)")
+    }
+
+    /// Looks the album up online and saves the result on this Mac.
+    public func lookUpAlbumInfo(albumID: Int, releaseGroupID: String? = nil,
+                                refresh: Bool = false) async throws
+        -> AlbumInfoAnswer {
+        var body: [String: Any] = ["refresh": refresh]
+        if let releaseGroupID { body["release_group_id"] = releaseGroupID }
+        return try await post(
+            "/v1/local/album-info/\(albumID)/lookup", body: body, timeout: 120,
+        )
+    }
+
+    public func rejectAlbumInfo(albumID: Int) async throws -> AlbumInfoAnswer {
+        try await post(
+            "/v1/local/album-info/\(albumID)/reject", body: [:], timeout: 120,
+        )
+    }
+
     public func startEnrichment(albumIDs: [Int]? = nil, limit: Int? = nil,
                                 autoAccept: Bool = true,
                                 force: Bool = false) async throws

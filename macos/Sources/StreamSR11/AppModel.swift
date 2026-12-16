@@ -1214,6 +1214,36 @@ final class AppModel: ObservableObject {
         return value
     }
 
+    // --- album info ----------------------------------------------------
+
+    func albumInfo(albumID: Int) async throws -> AlbumInfoAnswer {
+        try await albumInfo { try await $0.albumInfo(albumID: albumID) }
+    }
+
+    func lookUpAlbumInfo(albumID: Int, choice: AlbumInfoChoice? = nil,
+                         refresh: Bool = false) async throws -> AlbumInfoAnswer {
+        try await albumInfo {
+            try await $0.lookUpAlbumInfo(
+                albumID: albumID, releaseGroupID: choice?.releaseGroupId,
+                refresh: refresh,
+            )
+        }
+    }
+
+    func rejectAlbumInfo(albumID: Int) async throws -> AlbumInfoAnswer {
+        try await albumInfo { try await $0.rejectAlbumInfo(albumID: albumID) }
+    }
+
+    private func albumInfo(
+        _ request: (StreamSR11APIClient) async throws -> AlbumInfoAnswer,
+    ) async throws -> AlbumInfoAnswer {
+        guard let api else { throw ModelError.backendUnavailable }
+        let session = backendSession
+        let value = try await request(api)
+        guard session == backendSession else { throw ModelError.staleSession }
+        return value
+    }
+
     // --- artwork -------------------------------------------------------
 
     func artworkImage(albumID: Int) async -> NSImage? {

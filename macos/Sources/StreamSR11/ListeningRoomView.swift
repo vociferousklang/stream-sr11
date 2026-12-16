@@ -9,6 +9,13 @@ struct ListeningRoomView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.schemePalette) private var palette
     @State private var showResolveSheet = false
+    @AppStorage(AlbumInfoKeys.lookups) private var infoLookups = false
+    @AppStorage(AlbumInfoKeys.showsPanel) private var showsInfo = true
+    @StateObject private var infoLoader = AlbumInfoLoader()
+    @State private var infoAttempt = 0
+    @State private var sidePage = SidePage.upNext
+
+    private enum SidePage { case upNext, about }
 
     var body: some View {
         // The GeometryReader takes exactly the space it is offered, so the
@@ -20,7 +27,7 @@ struct ListeningRoomView: View {
             HStack(alignment: .top, spacing: 40) {
                 nowPlaying(coverSide: side)
                     .frame(width: side)
-                UpNextCard(showResolveSheet: $showResolveSheet)
+                sidePane(width: proxy.size.width - side - 120)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
             .padding(.horizontal, 40)
@@ -38,6 +45,10 @@ struct ListeningRoomView: View {
         }
         .foregroundStyle(Color(palette.text))
         .environment(\.colorScheme, palette.isDark ? .dark : .light)
+        .task(id: infoRequest) {
+            guard let infoRequest else { return }
+            await infoLoader.load(albumID: infoRequest.albumID, lookups: infoLookups, model: model)
+        }
         .sheet(isPresented: $showResolveSheet) {
             UncertaintyResolutionSheet()
                 .environmentObject(model)
@@ -46,6 +57,64 @@ struct ListeningRoomView: View {
     }
 
     private var status: ListeningStatus? { model.listeningStatus }
+
+    /// Everything that makes the album info load again.
+    private struct InfoRequest: Equatable {
+        let albumID: Int
+        let lookups: Bool
+        let attempt: Int
+        let backend: UUID
+        let catalogue: UUID
+    }
+
+    /// Only songs from the SR11's own library belong to a known album.
+    private var infoRequest: InfoRequest? {
+        guard showsInfo, let albumID = model.nowPlayingAlbumID else { return nil }
+        return InfoRequest(albumID: albumID, lookups: infoLookups, attempt: infoAttempt,
+                           backend: model.backendSession, catalogue: model.catalogueSession)
+    }
+
+    /// Up Next, with the album info beside it or, in a narrow window, in
+    /// its place.
+    @ViewBuilder
+    private func sidePane(width: CGFloat) -> some View {
+        if let albumID = infoRequest?.albumID {
+            if ListeningRoomLayout.showsSideBySide(width: width) {
+                // Wide enough for the queue's two buttons.
+                let queueWidth = max(310, min(420, (width - 24) * 0.4))
+                HStack(alignment: .top, spacing: 24) {
+                    UpNextCard(showResolveSheet: $showResolveSheet)
+                        .frame(width: queueWidth)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                    infoPanel(albumID, width: width - 24 - queueWidth)
+                }
+            } else {
+                VStack(spacing: 10) {
+                    Picker("Show", selection: $sidePage) {
+                        Text("Up Next").tag(SidePage.upNext)
+                        Text("About This Album").tag(SidePage.about)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    if sidePage == .about {
+                        infoPanel(albumID, width: width)
+                    } else {
+                        UpNextCard(showResolveSheet: $showResolveSheet)
+                            .frame(maxHeight: .infinity, alignment: .top)
+                    }
+                }
+            }
+        } else {
+            UpNextCard(showResolveSheet: $showResolveSheet)
+        }
+    }
+
+    private func infoPanel(_ albumID: Int, width: CGFloat) -> some View {
+        AlbumInfoPanel(loader: infoLoader, albumID: albumID,
+                       twoColumns: width >= ListeningRoomLayout.twoColumnWidth) {
+            infoAttempt += 1
+        }
+    }
 
     /// The cover is at most 360 points and leaves room for the title,
     /// progress and transport below it (about 190 points) and the padding.

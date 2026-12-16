@@ -60,6 +60,7 @@ DLNA has been tested with MiniDLNA and FLAC files on one SR11. See [known limita
 - **Playlists** — Save albums and songs to playlists on this Mac. Rename them, drag songs into order and play a playlist through the queue. Playlists keep their songs after a new scan.
 - **Audio information** — See duration, sample rate, bit depth and PCM or DSD format as the SR11 reports them. Album summaries describe the source files. The app doesn’t measure the digital output.
 - **Artwork** — Look up missing covers on demand through MusicBrainz and the Cover Art Archive. See [privacy and local data](#privacy-and-local-data).
+- **About This Album** — Read who made the album that is playing, when it came out and its background in the Listening Room. Off until you turn it on.
 
 ## Screenshots
 
@@ -166,6 +167,7 @@ Earlier releases introduced waveform covers, DLNA discovery and playback, expand
 - The application communicates directly with the SR11 on your local network. It has no accounts, analytics or tracking.
 - In DLNA mode the application discovers servers and reads lists and covers from the selected server without modifying it or saving what it reads. The SR11 fetches the selected music directly from the server; the Mac sends the track address.
 - MusicBrainz artwork retrieval is initiated only on request. Artist, album and sometimes track names are sent to MusicBrainz, with images retrieved from the Cover Art Archive. These services also receive your internet address.
+- About This Album is off until you turn it on in the Listening Room or in **Settings → General**. While it is on and the Listening Room is open, the app looks up each album you play: it sends the album title, artist and sometimes a few song titles to MusicBrainz, and the matching article's identifier and title to Wikidata and Wikipedia. These services also receive your internet address. Results are saved on this Mac, so an album is normally looked up once.
 - Update check: when the app opens, it asks GitHub for the newest published version (turn this off in **Settings → Updates**; **Check for Updates…** is also in the app menu). The request names the app and its version, and GitHub sees your internet address. If there is a newer version, the app offers to open its download page. Nothing is downloaded or installed automatically, and the library, favourites, history, covers and settings are not changed.
 - The safety log records commands that were sent but not confirmed, preventing blind replay of uncertain commands. Do not delete it.
 - The application does not modify the device firmware or files on the attached music drive.
@@ -250,7 +252,7 @@ Issues are public. Do not attach a real music library, safety log, packet captur
 
 Copyright © 2026 Vociferous Klang. Stream SR11 is free software under the [GNU General Public License, version 3 or later](LICENSE), without warranty.
 
-Bundled third-party components are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). MusicBrainz and the Cover Art Archive provide optional artwork metadata and images.
+Bundled third-party components are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). MusicBrainz and the Cover Art Archive provide optional artwork metadata and images. MusicBrainz also provides album facts and credits, and Wikipedia album introductions under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ## Independence and trademarks
 

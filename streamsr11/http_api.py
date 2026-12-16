@@ -31,6 +31,7 @@ from .cached_library import (
     CachedLibraryUnavailable,
 )
 from .library import BrowseContext
+from .album_info import AlbumInfoError
 from .enrichment import (
     ArtworkEnrichmentService,
     EnrichmentError,
@@ -567,6 +568,19 @@ class _Handler(BaseHTTPRequestHandler):
             if len(segments) < 3 or segments[0] != "v1" or segments[1] != "local":
                 raise APIError(404, "not_found", "unknown endpoint")
             kind = segments[2]
+            if kind == "album-info":
+                if len(segments) != 4:
+                    raise APIError(404, "not_found", "unknown endpoint")
+                album_id = _path_int(segments[3], "album_id")
+                try:
+                    self._send_json(200, self._album_info().saved(album_id))
+                except EnrichmentUnavailable as exc:
+                    raise APIError(404, "not_found", str(exc)) from exc
+                except AlbumInfoError as exc:
+                    raise APIError(
+                        503, "album_info_unavailable", str(exc),
+                    ) from exc
+                return
             if kind == "enrichment":
                 enrichment = self.server.api.enrichment
                 jobs = self.server.api.enrichment_jobs
@@ -1324,6 +1338,35 @@ class _Handler(BaseHTTPRequestHandler):
             raise _translate_service_error(exc) from exc
         self._send_json(202, status)
 
+    def _album_info(self):
+        info = self.server.api.album_info
+        if info is None:
+            raise APIError(
+                503, "album_info_unavailable", "album info is not configured",
+            )
+        return info
+
+    def _route_album_info_post(self, segments):
+        if len(segments) != 5:
+            raise APIError(404, "not_found", "unknown endpoint")
+        album_id = _path_int(segments[3], "album_id")
+        info = self._album_info()
+        body = self._read_json()
+        if segments[4] == "lookup":
+            refresh = body.get("refresh", False)
+            if type(refresh) is not bool:
+                raise APIError(
+                    422, "invalid_body", "refresh must be a boolean",
+                )
+            self._send_json(200, info.lookup(
+                album_id, refresh=refresh,
+                release_group_id=_optional_string(body, "release_group_id"),
+            ))
+        elif segments[4] == "reject":
+            self._send_json(200, info.reject(album_id))
+        else:
+            raise APIError(404, "not_found", "unknown endpoint")
+
     def _route_local_post(self, path):
         enrichment = self.server.api.enrichment
         jobs = self.server.api.enrichment_jobs
@@ -1334,6 +1377,9 @@ class _Handler(BaseHTTPRequestHandler):
             )
         segments = [unquote(part) for part in path.strip("/").split("/")]
         try:
+            if segments[:3] == ["v1", "local", "album-info"]:
+                self._route_album_info_post(segments)
+                return
             if segments[:3] != ["v1", "local", "enrichment"]:
                 if (
                     len(segments) == 4
@@ -1484,6 +1530,8 @@ class _Handler(BaseHTTPRequestHandler):
             raise APIError(404, "artwork_unavailable", str(exc)) from exc
         except (DownloadRejected, ProviderResponseError) as exc:
             raise APIError(502, "provider_error", str(exc)) from exc
+        except AlbumInfoError as exc:
+            raise APIError(503, "album_info_unavailable", str(exc)) from exc
         except EnrichmentUnavailable as exc:
             raise APIError(503, "enrichment_unavailable", str(exc)) from exc
         except EnrichmentError as exc:
@@ -1997,7 +2045,7 @@ class LocalHTTPAPI:
                  cached_library=None, enrichment=None,
                  enrichment_jobs=None, queue=None, user_library=None,
                  scanner=None, finder=None, dlna=None, dlna_player=None,
-                 playlists=None):
+                 playlists=None, album_info=None):
         if service is None and cached_library is None:
             raise ValueError("a service or cached library is required")
         if service is not None:
@@ -2022,6 +2070,7 @@ class LocalHTTPAPI:
         self.cached_library = cached_library
         self.enrichment = enrichment
         self.enrichment_jobs = enrichment_jobs
+        self.album_info = album_info
         self.queue = queue
         self.user_library = user_library
         self.scanner = scanner
@@ -2077,6 +2126,8 @@ class LocalHTTPAPI:
                 enrichment.close()
             except Exception:
                 pass
+        if self.album_info is not None:
+            self.album_info.close()
         if self.finder is not None:
             self.finder.close()
         if self.dlna_player is not None:

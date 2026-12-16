@@ -36,6 +36,7 @@ flowchart LR
 - The production build uses the Rust helper to rank local library search results. If it fails, the Python backend retries the query and uses Python search for the remainder of the library session. Other Rust components in the repository should not be assumed to replace their Python counterparts in the distributed app.
 - Technical audio details are recorded from device-reported information during playback; they are not a direct measurement of audio output quality.
 - MusicBrainz artwork enrichment is optional and contacts external metadata services only when requested.
+- [Album info](../streamsr11/album_info.py) is optional and off by default. The app reads the saved copy first and asks the helper to go online only after the user has turned lookups on. It shares the artwork search's matching, rejected releases and request pace, and saves one document per album in `album-info.sqlite`. It never contacts the SR11.
 - DLNA browsing reads lists and covers from the selected music server without saving them. The helper sends media addresses to the SR11, which retrieves the audio from the server directly. The DLNA queue is managed by the app; the Mac must remain awake and the app open for queue progression.
 
 ## Playback safety

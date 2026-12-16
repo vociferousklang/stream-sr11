@@ -28,6 +28,11 @@ from streamsr11.device_folder import (  # noqa: E402
 from streamsr11.discovery import DeviceFinder  # noqa: E402
 from streamsr11.dlna import DlnaBrowser  # noqa: E402
 from streamsr11.dlna_player import DlnaPlayer  # noqa: E402
+from streamsr11.album_info import (  # noqa: E402
+    AlbumInfoError,
+    AlbumInfoService,
+    AlbumInfoStore,
+)
 from streamsr11.enrichment import (  # noqa: E402
     ArtworkEnrichmentService,
     EnrichmentJobManager,
@@ -177,6 +182,7 @@ def main(argv=None):
     )
     enrichment = None
     enrichment_jobs = None
+    album_info = None
     if not offline_only:
         enrichment = ArtworkEnrichmentService(
             cached_library=library,
@@ -188,6 +194,14 @@ def main(argv=None):
             maintainer_contact=args.musicbrainz_contact or None,
         )
         enrichment_jobs = EnrichmentJobManager(enrichment)
+        try:
+            album_info = AlbumInfoService(
+                enrichment=enrichment,
+                store=AlbumInfoStore(folder.album_info_db).open(),
+            )
+        except AlbumInfoError as exc:
+            # Everything else keeps working without album info.
+            print(json.dumps({"warning": str(exc)}), file=sys.stderr, flush=True)
     queue = PlaybackQueue(
         library=library,
         controller=controller,
@@ -233,6 +247,7 @@ def main(argv=None):
         cached_library=library,
         enrichment=enrichment,
         enrichment_jobs=enrichment_jobs,
+        album_info=album_info,
         queue=queue,
         user_library=user_library,
         scanner=None if offline_only else scanner,
