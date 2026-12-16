@@ -1,17 +1,20 @@
 # Changelog
 
-## 0.4.1 — Unreleased
+## 1.0.0 — 2026-12-16
 
-- Improved compact layouts, playlist navigation and DLNA favourites. Aligned drag and drop, queue controls, connection prompts and playback status across views.
-
+- Improve compact layouts, playlist navigation and DLNA favourites. Align drag and drop, queue controls, connection prompts and playback status across views.
 - Distinguish recordings in saved playlists and keep ambiguous entries unavailable.
 - Batch queue preparation, refresh rapid edits and reduce work while scrolling.
 - Keep the current repeat on reconnect and pause if a safe match is unavailable.
 - Share DLNA artwork requests and reuse cached covers in Favourites.
 - Fix a crash while scrolling Tracks, where a song row could lose the app's shared state. Builds also keep private crash symbols on the builder's Mac.
 - Add About This Album to the Listening Room: an introduction from Wikipedia, and the release date, label, studio, musicians and crew from MusicBrainz. The date, label and introduction appear first while the credits load, and the next album in the queue is looked up in advance. Lookups are off until you turn them on, and results are kept on this Mac.
+- Limit the safety log to the 300 newest finished commands, so commands stay quick over months of use. Unconfirmed commands are always kept. Read the log again only after it has changed.
+- Send the play queue to the app only when it has changed, and build only the visible rows in the queue, album, artist and genre track lists.
+- Try the album-level cover when the matched edition has none.
+- Remove code the app no longer uses.
 
-See the [release notes](docs/release-notes-0.4.1.md).
+See the [release notes](docs/release-notes-1.0.0.md).
 
 ## 0.4.0 — 2026-12-13
 
