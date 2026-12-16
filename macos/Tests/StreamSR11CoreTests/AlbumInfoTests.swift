@@ -12,7 +12,7 @@ final class AlbumInfoTests: XCTestCase {
 
     func testReadsAFullAnswer() throws {
         let answer = try decode("""
-        {"album_id": 4, "status": "found", "needs_lookup": false, "choices": [],
+        {"album_id": 4, "status": "found", "needs_lookup": false, "credits_pending": false, "choices": [],
          "info": {"release_group_id": "g", "title": "Alpha", "artist": "Band",
                   "released": "1988-05-24", "labels": ["One", "Two"],
                   "places": ["Studio"], "musicbrainz_url": "https://musicbrainz.org/release-group/g",
@@ -34,18 +34,19 @@ final class AlbumInfoTests: XCTestCase {
 
     func testUnknownFactsAreLeftOut() throws {
         let answer = try decode("""
-        {"album_id": 4, "status": "found", "needs_lookup": true, "choices": [],
+        {"album_id": 4, "status": "found", "needs_lookup": true, "credits_pending": true, "choices": [],
          "info": {"release_group_id": "g", "title": "Alpha", "artist": "Band",
                   "released": null, "labels": [], "places": [], "crew": [],
                   "musicians": [], "musicbrainz_url": "https://musicbrainz.org/", "introduction": null}}
         """)
         XCTAssertEqual(answer.info?.facts(), [])
         XCTAssertTrue(answer.needsLookup)
+        XCTAssertTrue(answer.creditsPending)
     }
 
     func testReadsChoicesAndEmptyAnswers() throws {
         let answer = try decode("""
-        {"album_id": 4, "status": "choose", "info": null, "needs_lookup": false,
+        {"album_id": 4, "status": "choose", "info": null, "needs_lookup": false, "credits_pending": false,
          "choices": [{"release_group_id": "g", "title": "Alpha", "artist": "Band", "year": 1988},
                      {"release_group_id": "h", "title": "Alpha", "artist": "", "year": null}]}
         """)
@@ -53,7 +54,7 @@ final class AlbumInfoTests: XCTestCase {
         XCTAssertEqual(answer.choices.map(\.detail), ["Band · 1988", ""])
         for (raw, status) in [("none", AlbumInfoAnswer.Status.none), ("not_found", .notFound)] {
             let answer = try decode("""
-            {"album_id": 4, "status": "\(raw)", "info": null, "choices": [], "needs_lookup": true}
+            {"album_id": 4, "status": "\(raw)", "info": null, "choices": [], "needs_lookup": true, "credits_pending": false}
             """)
             XCTAssertEqual(answer.status, status)
         }

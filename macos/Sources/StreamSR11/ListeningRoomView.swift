@@ -49,6 +49,10 @@ struct ListeningRoomView: View {
             guard let infoRequest else { return }
             await infoLoader.load(albumID: infoRequest.albumID, lookups: infoLookups, model: model)
         }
+        .task(id: nextInfoAlbumID) {
+            guard let nextInfoAlbumID else { return }
+            await infoLoader.prepare(albumID: nextInfoAlbumID, model: model)
+        }
         .sheet(isPresented: $showResolveSheet) {
             UncertaintyResolutionSheet()
                 .environmentObject(model)
@@ -72,6 +76,13 @@ struct ListeningRoomView: View {
         guard showsInfo, let albumID = model.nowPlayingAlbumID else { return nil }
         return InfoRequest(albumID: albumID, lookups: infoLookups, attempt: infoAttempt,
                            backend: model.backendSession, catalogue: model.catalogueSession)
+    }
+
+    /// The next album to look up in advance, once the playing one is done.
+    private var nextInfoAlbumID: Int? {
+        guard infoLookups, let albumID = infoRequest?.albumID,
+              !infoLoader.isWorking, case .answer = infoLoader.phase else { return nil }
+        return model.queue?.nextAlbumID(after: albumID)
     }
 
     /// Up Next, with the album info beside it or, in a narrow window, in

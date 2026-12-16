@@ -43,9 +43,9 @@ struct SettingsView: View {
 
                 Section("Album info") {
                     Toggle("Show About This Album in the Listening Room", isOn: $showsAlbumInfo)
-                    Toggle("Look up the album that is playing online", isOn: $albumInfoLookups)
+                    Toggle("Look up the playing album and the next one online", isOn: $albumInfoLookups)
                         .disabled(!showsAlbumInfo)
-                    Text("Sends the album title, artist and sometimes a few song titles to MusicBrainz, and the matching article’s name to Wikipedia. Both see your internet address. Results are kept on this Mac, so each album is normally looked up once.")
+                    Text("While the Listening Room is open, this sends the album title, artist and sometimes a few song titles to MusicBrainz, and the matching article’s name to Wikipedia. Both see your internet address. Results are kept on this Mac, so each album is normally looked up once.")
                         .font(.caption)
                         .foregroundStyle(.themeSecondary)
                 }

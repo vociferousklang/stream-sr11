@@ -4,16 +4,19 @@ from http.client import HTTPConnection
 import json
 from pathlib import Path
 import tempfile
+import threading
 import unittest
 from urllib.parse import parse_qs, urlparse
 
 from streamsr11.album_info import (
+    AlbumDetailsClient,
     AlbumInfoError,
     AlbumInfoService,
     AlbumInfoStore,
     WikipediaClient,
+    basic_facts,
+    credit_facts,
     shorten,
-    summarise,
 )
 from streamsr11.artwork import AlbumEnrichment
 from streamsr11.cached_library import CachedLibrary
@@ -77,12 +80,17 @@ GROUP = {
 }
 
 
+def facts(group, releases, track_count):
+    return {**basic_facts(group, releases),
+            **credit_facts(releases, track_count)}
+
+
 class SummaryTests(unittest.TestCase):
     def roles(self, info, section):
         return {item["role"]: item["names"] for item in info[section]}
 
     def test_collects_release_song_and_work_credits(self):
-        info = summarise(GROUP, [edition(
+        info = facts(GROUP, [edition(
             date="1988", label="Alpha Label",
             relations=[
                 credit("producer", "Pat"),
@@ -123,11 +131,11 @@ class SummaryTests(unittest.TestCase):
         deluxe = edition(tracks=30, relations=[
             credit("producer", "Pat"), credit("producer", "Live Crew"),
         ])
-        info = summarise(GROUP, [deluxe, short], 10)
+        info = facts(GROUP, [deluxe, short], 10)
         self.assertEqual(self.roles(info, "crew"), {"Producer": ["Pat"]})
 
     def test_label_comes_from_the_first_official_edition(self):
-        info = summarise(GROUP, [
+        info = facts(GROUP, [
             edition(date="2004", label="Reissue Label"),
             edition(date="1988-05-24", label="First Label"),
             edition(date="1987", label="Pirate", status="Bootleg"),
@@ -137,14 +145,14 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(info["labels"], ["First Label"])
 
     def test_long_lists_are_cut_and_counted(self):
-        info = summarise(GROUP, [edition(relations=[
+        info = facts(GROUP, [edition(relations=[
             credit("writer", f"Writer {n}") for n in range(15)
         ])], 1)
         self.assertEqual(len(info["crew"][0]["names"]), 12)
         self.assertEqual(info["crew"][0]["more"], 3)
 
     def test_no_editions_still_gives_the_basic_facts(self):
-        info = summarise(GROUP, [], 1)
+        info = facts(GROUP, [], 1)
         self.assertEqual(info["title"], "Alpha Album")
         self.assertEqual((info["crew"], info["labels"]), ([], []))
 
@@ -199,23 +207,61 @@ class WikipediaTests(unittest.TestCase):
             WikipediaClient(transport=transport).introduction("Q42")
 
 
+class FakeClient:
+    """Answers MusicBrainz requests in order and remembers them."""
+
+    def __init__(self, *payloads):
+        self.payloads = list(payloads)
+        self.requests = []
+
+    def _request_json(self, path, params, *, ttl):
+        self.requests.append((path, params))
+        return self.payloads.pop(0)
+
+
+class DetailsTests(unittest.TestCase):
+    def test_one_request_gives_the_album_and_its_editions(self):
+        release = {**edition(date="1988", label="Alpha Label"),
+                   "release-group": GROUP}
+        client = FakeClient({"releases": [release]})
+        self.assertEqual(
+            AlbumDetailsClient(client).basics(ALPHA), (GROUP, [release]),
+        )
+        (path, params), = client.requests
+        self.assertEqual((path, params["release-group"]), ("/release", ALPHA))
+
+    def test_album_without_editions_is_asked_for_itself(self):
+        client = FakeClient({"releases": []}, GROUP)
+        self.assertEqual(AlbumDetailsClient(client).basics(ALPHA), (GROUP, []))
+        self.assertEqual(client.requests[1][0], f"/release-group/{ALPHA}")
+
+
 class FakeDetails:
     def __init__(self):
         self.calls = []
         self.error = None
+        self.credits_error = None
+        self.credits_calls = []
+        self.producer = "Pat"
+        self.group_of_calls = []
 
     def group_of(self, release):
+        self.group_of_calls.append(release)
         return {"release-1": ALPHA, "release-2": OTHER}[release]
 
-    def group(self, mbid):
+    def basics(self, mbid):
         self.calls.append(mbid)
         if self.error is not None:
             raise self.error
-        return {**GROUP, "id": mbid}
+        return {**GROUP, "id": mbid}, [
+            edition(date="1988", label="Alpha Label"),
+        ]
 
-    def releases(self, mbid):
-        return [edition(date="1988", label="Alpha Label",
-                        relations=[credit("producer", "Pat")])]
+    def credits(self, mbid):
+        self.credits_calls.append(mbid)
+        if self.credits_error is not None:
+            raise self.credits_error
+        return [edition(relations=[credit("producer", self.producer)])]
 
 
 class FakeWikipedia:
@@ -272,6 +318,13 @@ class ServiceCase(unittest.TestCase):
             if item["name"] == "Alpha Album"
         )
 
+    def look_up(self, **options):
+        """Both steps, as the app asks for them."""
+        answer = self.service.lookup(self.alpha_id, **options)
+        if answer["credits_pending"]:
+            answer = self.service.lookup(self.alpha_id)
+        return answer
+
 
 class ServiceTests(ServiceCase):
     def test_reading_never_goes_online(self):
@@ -281,8 +334,87 @@ class ServiceTests(ServiceCase):
         self.assertEqual(self.provider.calls, [])
         self.assertEqual(self.details.calls, [])
 
-    def test_lookup_is_saved_and_not_repeated(self):
+    def test_basics_come_before_the_credits(self):
+        first = self.service.lookup(self.alpha_id)
+        self.assertEqual(first["status"], "found")
+        self.assertTrue(first["credits_pending"])
+        self.assertTrue(first["needs_lookup"])
+        self.assertEqual(first["info"]["released"], "1988-05-24")
+        self.assertEqual(first["info"]["labels"], ["Alpha Label"])
+        self.assertIsNotNone(first["info"]["introduction"])
+        self.assertEqual(first["info"]["crew"], [])
+        self.assertEqual(self.details.credits_calls, [])
+        second = self.service.lookup(self.alpha_id)
+        self.assertFalse(second["credits_pending"])
+        self.assertFalse(second["needs_lookup"])
+        self.assertEqual(second["info"]["crew"][0]["names"], ["Pat"])
+        self.assertEqual(second["info"]["labels"], ["Alpha Label"])
+        self.assertEqual(self.details.calls, [ALPHA])
+
+    def test_the_searched_album_is_not_asked_for_again(self):
+        self.look_up()
+        self.assertEqual(self.details.group_of_calls, [])
+
+    def test_failed_credits_keep_the_basics_and_are_tried_again(self):
+        self.details.credits_error = ProviderUnavailable("down")
+        self.service.lookup(self.alpha_id)
+        with self.assertRaises(ProviderUnavailable):
+            self.service.lookup(self.alpha_id)
+        saved = self.service.saved(self.alpha_id)
+        self.assertEqual(saved["info"]["released"], "1988-05-24")
+        self.assertTrue(saved["needs_lookup"])
+        self.details.credits_error = None
+        self.assertFalse(self.look_up()["needs_lookup"])
+        self.assertEqual(self.details.calls, [ALPHA])
+
+    def test_looking_up_again_keeps_the_old_credits_until_the_new(self):
+        self.look_up()
+        self.details.producer = "Kim"
+        answer = self.service.lookup(self.alpha_id, refresh=True)
+        self.assertEqual(answer["info"]["crew"][0]["names"], ["Pat"])
+        self.assertTrue(answer["credits_pending"])
         answer = self.service.lookup(self.alpha_id)
+        self.assertEqual(answer["info"]["crew"][0]["names"], ["Kim"])
+
+    def test_info_saved_by_the_first_version_is_complete(self):
+        self.look_up()
+        key = self.enrichment._identity_key(self.alpha_id)
+        document = self.store.get(key)
+        del document["credits_pending"]
+        self.store.set(key, document)
+        answer = self.service.saved(self.alpha_id)
+        self.assertFalse(answer["needs_lookup"])
+        self.assertFalse(answer["credits_pending"])
+
+    def test_another_album_does_not_wait_for_this_one(self):
+        other_id = next(
+            item["id"] for item in self.cached.albums()["items"]
+            if item["id"] != self.alpha_id
+        )
+        started, release = threading.Event(), threading.Event()
+        self.addCleanup(release.set)
+        basics = self.details.basics
+
+        def slow(mbid):
+            if mbid == ALPHA:
+                started.set()
+                release.wait(5)
+            return basics(mbid)
+
+        self.details.basics = slow
+        ahead = threading.Thread(target=self.service.lookup,
+                                 args=(self.alpha_id,))
+        ahead.start()
+        self.assertTrue(started.wait(5))
+        answer = self.service.lookup(other_id, release_group_id=OTHER)
+        self.assertEqual(answer["status"], "found")
+        self.assertEqual(self.service.saved(self.alpha_id)["status"], "none")
+        release.set()
+        ahead.join(5)
+        self.assertEqual(self.service.saved(self.alpha_id)["status"], "found")
+
+    def test_lookup_is_saved_and_not_repeated(self):
+        answer = self.look_up()
         self.assertEqual(answer["status"], "found")
         self.assertEqual(answer["info"]["labels"], ["Alpha Label"])
         self.assertEqual(
@@ -312,14 +444,14 @@ class ServiceTests(ServiceCase):
 
     def test_missing_introduction_is_tried_again_the_next_day(self):
         self.wikipedia.error = ProviderUnavailable("busy")
-        answer = self.service.lookup(self.alpha_id)
+        answer = self.look_up()
         self.assertEqual(answer["status"], "found")
         self.assertIsNone(answer["info"]["introduction"])
         self.assertFalse(answer["needs_lookup"])
         self.now += timedelta(days=1)
         self.wikipedia.error = None
         self.assertTrue(self.service.saved(self.alpha_id)["needs_lookup"])
-        answer = self.service.lookup(self.alpha_id)
+        answer = self.look_up()
         self.assertIsNotNone(answer["info"]["introduction"])
 
     def test_outage_saves_nothing(self):

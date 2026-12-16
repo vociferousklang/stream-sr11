@@ -99,6 +99,19 @@ public struct AlbumInfoAnswer: Codable, Sendable, Equatable {
     public let choices: [AlbumInfoChoice]
     /// Nothing is saved yet, or it is time to try again.
     public let needsLookup: Bool
+    /// The date, label and introduction are there; the next lookup adds the
+    /// musicians and crew.
+    public let creditsPending: Bool
+}
+
+extension QueueSnapshot {
+    /// The album the queue plays after the current one, to look up in
+    /// advance. Nothing while the queue isn't playing: the SR11 then picks
+    /// what comes next.
+    public func nextAlbumID(after current: Int) -> Int? {
+        guard active else { return nil }
+        return upcoming.lazy.filter { !$0.stale }.compactMap(\.albumId).first { $0 != current }
+    }
 }
 
 /// How the Listening Room shares its space between Up Next and album info.

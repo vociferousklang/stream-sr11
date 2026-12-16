@@ -653,6 +653,10 @@ class ProviderCandidate:
     artist: str = ""
     year: Optional[int] = None
     release_group_id: Optional[str] = None
+    # The album the search named for a release whose track list was checked:
+    # that answer has no ``release_group_id``, and cover selection is kept
+    # as it is.
+    searched_group_id: Optional[str] = None
     release_type: Optional[str] = None
     country: Optional[str] = None
     label: Optional[str] = None
@@ -1671,6 +1675,7 @@ def candidate_from_release_lookup(payload: dict,
         artist=_artist_credit(payload.get("artist-credit")),
         year=_year(payload.get("date")),
         release_group_id=group.get("id"),
+        searched_group_id=fallback.release_group_id if fallback else None,
         release_type=(
             _release_type(group)
             or (fallback.release_type if fallback else None)

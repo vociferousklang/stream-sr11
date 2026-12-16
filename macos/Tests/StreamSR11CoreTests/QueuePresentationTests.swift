@@ -7,26 +7,30 @@ final class QueuePresentationTests: XCTestCase {
         completed: Bool = false, uncertain: Bool = false,
         detachReason: String? = nil,
         current: String? = "e2",
+        upcoming: [(album: Int?, stale: Bool)] = [],
     ) throws -> QueueSnapshot {
-        func entry(_ id: String, _ title: String) -> String {
+        func entry(_ id: String, _ title: String, album: Int? = 1, stale: Bool = false) -> String {
             """
             {"entry_id": "\(id)", "device_track_id": 1, "title": "\(title)",
-             "artist": "Artist", "album": "Album", "album_id": 1,
+             "artist": "Artist", "album": "Album", "album_id": \(album.map(String.init) ?? "null"),
              "duration_ms": null, "track_number": null, "disc_number": null,
              "all_songs_position": 1, "all_songs_total": 10,
              "album_context_name": null, "album_context_position": null,
              "album_context_total": null, "generation_id": 2,
-             "profile_key": "p", "stale": false}
+             "profile_key": "p", "stale": \(stale)}
             """
         }
         let currentJSON = current.map { entry($0, "Current") } ?? "null"
+        let upcomingJSON = upcoming.enumerated().map {
+            entry("u\($0.offset)", "Next", album: $0.element.album, stale: $0.element.stale)
+        }.joined(separator: ", ")
         let json = """
         {"entries": [\(entry("e1", "One")), \(entry("e2", "Current"))],
          "order": ["e1", "e2"],
          "current_entry_id": \(current.map { "\"\($0)\"" } ?? "null"),
          "current": \(currentJSON),
          "requested_entry_id": null, "requested": null,
-         "active": \(active), "upcoming": [], "shuffle": false,
+         "active": \(active), "upcoming": [\(upcomingJSON)], "shuffle": false,
          "repeat": "off", "mode": "managed", "generation_id": 2,
          "profile_key": "p", "completed": \(completed),
          "detached": \(detached), "uncertain": \(uncertain),
@@ -38,6 +42,13 @@ final class QueuePresentationTests: XCTestCase {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         return try decoder.decode(QueueSnapshot.self, from: Data(json.utf8))
+    }
+
+    func testNextAlbumSkipsThePlayingOneAndUnavailableSongs() throws {
+        let upcoming: [(album: Int?, stale: Bool)] = [(1, false), (nil, false), (2, true), (3, false), (4, false)]
+        XCTAssertEqual(try snapshot(upcoming: upcoming).nextAlbumID(after: 1), 3)
+        XCTAssertNil(try snapshot(upcoming: [(1, false)]).nextAlbumID(after: 1))
+        XCTAssertNil(try snapshot(active: false, upcoming: upcoming).nextAlbumID(after: 1))
     }
 
     func testOwningQueueMarksCurrentEntryAsPlaying() throws {

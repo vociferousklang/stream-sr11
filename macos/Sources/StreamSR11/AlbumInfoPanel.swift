@@ -18,6 +18,8 @@ final class AlbumInfoLoader: ObservableObject {
     }
 
     @Published private(set) var phase: Phase = .loading
+    /// Still reading or looking something up for the playing album.
+    @Published private(set) var isWorking = false
     /// Counts requests, so a late answer never replaces a newer one.
     private var request = 0
 
@@ -28,53 +30,89 @@ final class AlbumInfoLoader: ObservableObject {
             let saved = try await model.albumInfo(albumID: albumID)
             guard current == request else { return }
             if saved.status != .none { phase = .answer(saved) }
-            guard saved.needsLookup else { return }
-            guard lookups else {
-                if saved.status == .none { phase = .off }
+            guard saved.needsLookup, lookups else {
+                finish(current, saved.status == .none ? .off : .answer(saved))
                 return
             }
             if saved.status == .none { phase = .searching }
             // Skipping through songs should not start a search for each album.
             try await Task.sleep(for: .seconds(1.5))
             let found = try await model.lookUpAlbumInfo(albumID: albumID)
-            finish(current, .answer(found))
+            try await addCredits(to: found, current, albumID: albumID, model: model)
         } catch {
-            // Saved info stays on screen when only the update failed.
-            if case .answer = phase { return }
-            finish(current, .failed)
+            fail(current)
         }
+    }
+
+    /// Saves the next album's info before it plays. Nothing is shown, and a
+    /// failure is simply tried again once the album plays.
+    func prepare(albumID: Int, model: AppModel) async {
+        do {
+            guard try await model.albumInfo(albumID: albumID).needsLookup else { return }
+            // The queue may still be changing.
+            try await Task.sleep(for: .seconds(1.5))
+            let found = try await model.lookUpAlbumInfo(albumID: albumID)
+            guard found.creditsPending else { return }
+            try Task.checkCancellation()
+            _ = try await model.lookUpAlbumInfo(albumID: albumID)
+        } catch {}
     }
 
     func choose(_ choice: AlbumInfoChoice, albumID: Int, model: AppModel) async {
-        await replace { try await model.lookUpAlbumInfo(albumID: albumID, choice: choice) }
+        await replace(albumID, model) {
+            try await model.lookUpAlbumInfo(albumID: albumID, choice: choice)
+        }
     }
 
     func lookUpAgain(albumID: Int, model: AppModel) async {
-        await replace { try await model.lookUpAlbumInfo(albumID: albumID, refresh: true) }
+        await replace(albumID, model) {
+            try await model.lookUpAlbumInfo(albumID: albumID, refresh: true)
+        }
     }
 
     func reject(albumID: Int, model: AppModel) async {
-        await replace { try await model.rejectAlbumInfo(albumID: albumID) }
+        await replace(albumID, model) { try await model.rejectAlbumInfo(albumID: albumID) }
     }
 
-    private func replace(_ action: () async throws -> AlbumInfoAnswer) async {
+    private func replace(_ albumID: Int, _ model: AppModel,
+                         _ action: () async throws -> AlbumInfoAnswer) async {
         let current = begin()
         phase = .searching
         do {
-            finish(current, .answer(try await action()))
+            try await addCredits(to: try await action(), current, albumID: albumID, model: model)
         } catch {
-            finish(current, .failed)
+            fail(current)
         }
+    }
+
+    /// Shows the first facts at once, then the same with the credits.
+    private func addCredits(to found: AlbumInfoAnswer, _ current: Int,
+                            albumID: Int, model: AppModel) async throws {
+        guard found.creditsPending else { return finish(current, .answer(found)) }
+        guard current == request, !Task.isCancelled else { return }
+        phase = .answer(found)
+        finish(current, .answer(try await model.lookUpAlbumInfo(albumID: albumID)))
     }
 
     private func begin() -> Int {
         request += 1
+        isWorking = true
         return request
     }
 
     private func finish(_ finished: Int, _ phase: Phase) {
         guard finished == request, !Task.isCancelled else { return }
         self.phase = phase
+        isWorking = false
+    }
+
+    /// What is already on screen stays when only the rest failed.
+    private func fail(_ failed: Int) {
+        if case .answer = phase {
+            finish(failed, phase)
+        } else {
+            finish(failed, .failed)
+        }
     }
 }
 
@@ -130,7 +168,7 @@ struct AlbumInfoPanel: View {
                     Button("Look Up Again") {
                         Task { await loader.lookUpAgain(albumID: albumID, model: model) }
                     }
-                    .disabled(loader.phase == .searching)
+                    .disabled(loader.isWorking)
                     if info != nil {
                         Button("Wrong Album…") { confirmWrong = true }
                     }
@@ -170,12 +208,30 @@ struct AlbumInfoPanel: View {
             }
         case .answer(let answer):
             if let info = answer.info {
-                AlbumInfoDetails(info: info, twoColumns: twoColumns)
-                    .id(info.releaseGroupId)
+                VStack(alignment: .leading, spacing: 16) {
+                    AlbumInfoDetails(info: info, twoColumns: twoColumns)
+                        .id(info.releaseGroupId)
+                    if answer.creditsPending, lookups { missingCredits }
+                }
             } else if !answer.choices.isEmpty {
                 choices(answer.choices)
             } else {
                 note("MusicBrainz has no clear match for this album.")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var missingCredits: some View {
+        if loader.isWorking {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                note("Loading musicians and crew…")
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                note("The musicians and crew couldn’t be loaded.")
+                Button("Try Again", action: retry)
             }
         }
     }
@@ -191,7 +247,7 @@ struct AlbumInfoPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("See who made each album, when it came out and the story behind it.")
                 .fixedSize(horizontal: false, vertical: true)
-            note("Once this is on, Stream SR11 looks up each album you play while the Listening Room is open. It sends the album title, artist and sometimes a few song titles to MusicBrainz, and the matching article’s name to Wikipedia. Both see your internet address. The results are kept on this Mac. You can turn this off in Settings.")
+            note("Once this is on, Stream SR11 looks up the album you are playing and the next one in the queue while the Listening Room is open. It sends the album title, artist and sometimes a few song titles to MusicBrainz, and the matching article’s name to Wikipedia. Both see your internet address. The results are kept on this Mac. You can turn this off in Settings.")
             Button("Turn On Album Info") { lookups = true }
                 .buttonStyle(.borderedProminent)
         }

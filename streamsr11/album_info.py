@@ -370,9 +370,8 @@ def _first_labels(releases: list[dict]) -> list[str]:
     return _label_names(min(dated, key=lambda item: item["date"]))
 
 
-def summarise(group: dict, releases: list[dict], track_count: int) -> dict:
-    """The saved facts for one MusicBrainz release group."""
-    credits = _best_credits(releases, track_count) or _Credits({})
+def basic_facts(group: dict, releases: list[dict]) -> dict:
+    """What is known about a MusicBrainz release group without its credits."""
     return {
         "release_group_id": group["id"],
         "title": group.get("title") or "",
@@ -382,12 +381,22 @@ def summarise(group: dict, releases: list[dict], track_count: int) -> dict:
         ),
         "released": group.get("first-release-date") or None,
         "labels": _first_labels(releases),
-        "places": [name for name, _ in credits.places.most_common(3)],
-        "crew": credits.section("crew", _CREW_ORDER),
-        "musicians": credits.section("musicians", _MUSICIAN_ORDER),
+        "places": [],
+        "crew": [],
+        "musicians": [],
         "musicbrainz_url":
             f"https://musicbrainz.org/release-group/{group['id']}",
         "introduction": None,
+    }
+
+
+def credit_facts(releases: list[dict], track_count: int) -> dict:
+    """The part of the facts that comes from the editions' credits."""
+    credits = _best_credits(releases, track_count) or _Credits({})
+    return {
+        "places": [name for name, _ in credits.places.most_common(3)],
+        "crew": credits.section("crew", _CREW_ORDER),
+        "musicians": credits.section("musicians", _MUSICIAN_ORDER),
     }
 
 
@@ -404,20 +413,33 @@ class AlbumDetailsClient:
         )
         return (payload.get("release-group") or {}).get("id")
 
-    def group(self, mbid: str) -> dict:
-        group = self.client._request_json(
-            f"/release-group/{quote(mbid)}",
-            {"inc": "artist-credits+url-rels", "fmt": "json"}, ttl=0,
+    def basics(self, mbid: str) -> tuple[dict, list[dict]]:
+        """The album and its editions' dates and labels, in one request."""
+        releases = self._releases(
+            mbid, "release-groups+artist-credits+labels"
+                  "+release-group-level-rels+url-rels",
         )
+        if releases:
+            group = releases[0].get("release-group") or {}
+        else:
+            group = self.client._request_json(
+                f"/release-group/{quote(mbid)}",
+                {"inc": "artist-credits+url-rels", "fmt": "json"}, ttl=0,
+            )
         if not group.get("id"):
             raise ProviderResponseError("MusicBrainz returned no album")
-        return group
+        return group, releases
 
-    def releases(self, mbid: str) -> list[dict]:
+    def credits(self, mbid: str) -> list[dict]:
+        """Every edition with all its credits; by far the largest answer."""
+        return self._releases(
+            mbid, "artist-rels+place-rels+media+recordings"
+                  "+recording-level-rels+work-rels+work-level-rels",
+        )
+
+    def _releases(self, mbid: str, inc: str) -> list[dict]:
         payload = self.client._request_json("/release", {
-            "release-group": mbid, "limit": "100", "fmt": "json",
-            "inc": "artist-rels+place-rels+labels+media+recordings"
-                   "+recording-level-rels+work-rels+work-level-rels",
+            "release-group": mbid, "limit": "100", "fmt": "json", "inc": inc,
         }, ttl=0)
         return [
             item for item in payload.get("releases") or ()
@@ -458,7 +480,10 @@ class AlbumInfoService:
         self.wikipedia = wikipedia or WikipediaClient(
             user_agent=enrichment.provider.user_agent,
         )
-        self._lookup_lock = threading.Lock()
+        # One lock per album: a lookup made in advance never holds up the
+        # album that is playing, and the same album is not searched twice.
+        self._locks: dict[str, threading.Lock] = {}
+        self._locks_guard = threading.Lock()
 
     def close(self) -> None:
         self.store.close()
@@ -470,15 +495,22 @@ class AlbumInfoService:
 
     def lookup(self, album_id: int, *, release_group_id: Optional[str] = None,
                refresh: bool = False) -> dict:
-        """Find and save one album's facts, or say why there are none."""
+        """Find and save one album's facts, or say why there are none.
+
+        The date, label and introduction are answered first, with
+        ``credits_pending``; calling again then adds the credits.
+        """
         if release_group_id is not None and not _MBID.fullmatch(release_group_id):
             raise ValueError("release_group_id must be a MusicBrainz ID")
         album = self._album(album_id)
-        with self._lookup_lock:
+        with self._lock(album):
             # A request that waited may find its answer already saved.
-            saved = self._answer(album, self.store.get(album.key))
+            document = self.store.get(album.key)
+            saved = self._answer(album, document)
             if not (refresh or release_group_id or saved["needs_lookup"]):
                 return saved
+            if saved["credits_pending"] and not (refresh or release_group_id):
+                return self._save(album, self._with_credits(album, document))
             group = release_group_id or (
                 saved["info"]["release_group_id"] if saved["info"]
                 else self._known_group(album)
@@ -487,12 +519,12 @@ class AlbumInfoService:
                 group, choices = self._match(album)
                 if group is None:
                     return self._save(album, {"choices": choices})
-            return self._save(album, self._fetch(group, album.track_count))
+            return self._save(album, self._basics(group, saved["info"]))
 
     def reject(self, album_id: int) -> dict:
         """The saved facts are for another album; offer the other matches."""
         album = self._album(album_id)
-        with self._lookup_lock:
+        with self._lock(album):
             info = (self.store.get(album.key) or {}).get("info")
             if not info:
                 raise ValueError("there is no album info to reject")
@@ -507,6 +539,10 @@ class AlbumInfoService:
             return self._save(album, {"choices": choices})
 
     # --- steps ---------------------------------------------------------
+
+    def _lock(self, album: _Album) -> threading.Lock:
+        with self._locks_guard:
+            return self._locks.setdefault(album.key, threading.Lock())
 
     def _album(self, album_id: int) -> _Album:
         catalogue, _ = self.enrichment._catalogue_album(album_id)
@@ -535,10 +571,10 @@ class AlbumInfoService:
         rejected = self.enrichment._rejected_ids(album.album_id)
         for item in (match.best, *match.alternatives):
             candidate = item.candidate
-            group = candidate.release_group_id
+            group = candidate.release_group_id or candidate.searched_group_id
             if item is match.best:
-                # The track-list check leaves out which album the edition
-                # belongs to.
+                # Only asked when the search did not say which album the
+                # edition belongs to.
                 best = group = group or self.enrichment._with_busy_retry(
                     lambda: self.details.group_of(match.best.candidate.mbid)
                 )
@@ -552,19 +588,34 @@ class AlbumInfoService:
         clear = match.decision == "accepted" and best in choices
         return best if clear else None, list(choices.values())
 
-    def _fetch(self, group_id: str, track_count: int) -> dict:
-        retry = self.enrichment._with_busy_retry
-        group = retry(lambda: self.details.group(group_id))
-        releases = retry(lambda: self.details.releases(group_id))
-        info = summarise(group, releases, track_count)
+    def _basics(self, group_id: str, previous: Optional[dict]) -> dict:
+        group, releases = self.enrichment._with_busy_retry(
+            lambda: self.details.basics(group_id)
+        )
+        info = basic_facts(group, releases)
+        if previous and previous["release_group_id"] == info["release_group_id"]:
+            # Credits found earlier stay until the new ones are there.
+            for name in ("places", "crew", "musicians"):
+                info[name] = previous[name]
         complete = True
         item = _wikidata_item(group)
         if item is not None:
             try:
                 info["introduction"] = self.wikipedia.introduction(item)
             except MetadataError:
-                complete = False  # the credits are still worth showing
-        return {"info": info, "complete": complete}
+                complete = False  # the rest is still worth showing
+        return {"info": info, "complete": complete, "credits_pending": True}
+
+    def _with_credits(self, album: _Album, document: dict) -> dict:
+        info = document["info"]
+        releases = self.enrichment._with_busy_retry(
+            lambda: self.details.credits(info["release_group_id"])
+        )
+        return {
+            **document,
+            "info": {**info, **credit_facts(releases, album.track_count)},
+            "credits_pending": False,
+        }
 
     def _save(self, album: _Album, document: dict) -> dict:
         document = {
@@ -578,6 +629,7 @@ class AlbumInfoService:
         document = document or {}
         info = document.get("info")
         choices = document.get("choices") or []
+        pending = bool(document.get("credits_pending"))
         retry = None
         if not document:
             status = "none"
@@ -587,7 +639,7 @@ class AlbumInfoService:
         else:
             status = "choose" if choices else "not_found"
             retry = RETRY_NOT_FOUND
-        needs_lookup = not document or (
+        needs_lookup = not document or pending or (
             retry is not None and self.clock()
             - datetime.fromisoformat(document["checked_at"]) >= retry
         )
@@ -597,6 +649,7 @@ class AlbumInfoService:
             "info": info,
             "choices": choices,
             "needs_lookup": needs_lookup,
+            "credits_pending": pending,
         }
 
 

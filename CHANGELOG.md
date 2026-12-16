@@ -9,7 +9,7 @@
 - Keep the current repeat on reconnect and pause if a safe match is unavailable.
 - Share DLNA artwork requests and reuse cached covers in Favourites.
 - Fix a crash while scrolling Tracks, where a song row could lose the app's shared state. Builds also keep private crash symbols on the builder's Mac.
-- Add About This Album to the Listening Room: an introduction from Wikipedia, and the release date, label, studio, musicians and crew from MusicBrainz. Lookups are off until you turn them on, and results are kept on this Mac.
+- Add About This Album to the Listening Room: an introduction from Wikipedia, and the release date, label, studio, musicians and crew from MusicBrainz. The date, label and introduction appear first while the credits load, and the next album in the queue is looked up in advance. Lookups are off until you turn them on, and results are kept on this Mac.
 
 See the [release notes](docs/release-notes-0.4.1.md).
 
