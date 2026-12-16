@@ -340,6 +340,19 @@ class EnrichmentTests(unittest.TestCase):
         finally:
             store.close()
 
+    def test_group_cover_is_found_after_a_detailed_lookup(self):
+        # MusicBrainz's release lookup carries no release group here, exactly
+        # as with the fields the app asks for.
+        provider = self.service.provider
+        self.assertTrue(provider.details)
+        for payload in provider.details.values():
+            payload.pop("release-group", None)
+        self.service.cover_art = GroupFallbackCoverArt()
+        result = self.service.enrich_album(self.alpha_id)
+        self.assertIn(("lookup_release", "release-alpha"), provider.calls)
+        self.assertEqual(result.status, "accepted")
+        self.assertTrue(result.artwork_imported)
+
     def test_manual_import_during_download_is_preserved(self):
         self.service.cover_art = ManualDuringDownloadCover(
             self.service, self.alpha_id,

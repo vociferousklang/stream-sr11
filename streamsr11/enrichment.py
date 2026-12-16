@@ -667,7 +667,8 @@ class ArtworkEnrichmentService:
         group_id = (
             candidate.mbid
             if candidate.match_type == "release_group"
-            else candidate.release_group_id
+            # A detailed lookup does not name the album; the search did.
+            else candidate.release_group_id or candidate.searched_group_id
         )
         attempts = []
         if prefer_release_group and group_id:
