@@ -13,13 +13,11 @@ class SnapshotTests(unittest.TestCase):
         state = QueueState(entries=[a, b, c], order=["a", "missing", "c"],
                            requested_entry_id="a")
         self.assertEqual(state.ordered_entries(), [a, c, b])
-        self.assertEqual(state.upcoming(), [c])
 
     def test_irregular_duplicate_entry_ids_keep_old_lookup_rules(self):
         a, b, c = [QueueEntry(key, i, str(i), "artist") for i, key in enumerate("abb")]
         state = QueueState(entries=[a, b, c], order=["a", "b"], current_entry_id="a")
         self.assertEqual(state.ordered_entries(), [a, c, b])
-        self.assertEqual(state.upcoming(), [b])
 
 
 class OrderTests(unittest.TestCase):

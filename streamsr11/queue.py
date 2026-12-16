@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 import functools
+import hashlib
 import json
 import random
 import sqlite3
@@ -234,19 +235,10 @@ class QueueState:
             return self.ordered_entries()[0 if step == queue_policy.Step.FIRST else -1]
         return None
 
-    def upcoming(self) -> list[QueueEntry]:
-        index = self.anchor_index()
-        if index is None:
-            return self.ordered_entries()
-        # Match entry()'s first occurrence without two linear scans per row.
-        by_id = {item.entry_id: item for item in reversed(self.entries)}
-        return [by_id[key] for key in self.order[index + 1:]
-                if key is not None and key in by_id]
-
     def as_dict(self) -> dict:
         entries = self.ordered_entries()
         current = self.current
-        return {
+        value = {
             "entries": [item.as_dict() for item in entries],
             "order": list(self.order),
             "current_entry_id": self.current_entry_id,
@@ -256,7 +248,6 @@ class QueueState:
                 self.requested.as_dict() if self.requested else None
             ),
             "active": self.active,
-            "upcoming": [item.as_dict() for item in self.upcoming()],
             "shuffle": self.shuffle,
             "repeat": self.repeat,
             "mode": self.mode,
@@ -276,6 +267,8 @@ class QueueState:
             "stale_entries": sum(1 for item in self.entries if item.stale),
             "updated_at": self.updated_at,
         }
+        value["tag"] = _snapshot_tag(value)
+        return value
 
     def to_payload(self) -> str:
         return json.dumps({
@@ -442,6 +435,14 @@ class QueueStore:
     def __exit__(self, exc_type, exc, tb):
         self.close()
         return False
+
+
+def _snapshot_tag(value: dict) -> str:
+    """Names this exact content, so an unchanged queue is not sent again."""
+    content = {key: item for key, item in value.items() if key != "updated_at"}
+    return hashlib.sha256(
+        json.dumps(content, sort_keys=True).encode("utf-8")
+    ).hexdigest()
 
 
 def _serialized(method):

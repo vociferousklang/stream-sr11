@@ -1587,7 +1587,7 @@ final class AppModel: ObservableObject {
         let session = backendSession
         let requestID = connectionRequestID
         do {
-            let snapshot = try await api.queueSnapshot()
+            let snapshot = try await api.queueSnapshot(unless: queue)
             guard session == backendSession, requestID == connectionRequestID else { return }
             // Polled every second while the queue is visible or active.
             if queue != snapshot { queue = snapshot }

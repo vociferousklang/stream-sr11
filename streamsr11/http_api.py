@@ -1563,7 +1563,12 @@ class _Handler(BaseHTTPRequestHandler):
             )
         if path != "/v1/queue":
             raise APIError(404, "not_found", "unknown endpoint")
-        self._send_json(200, queue.snapshot())
+        params = parse_qs(urlparse(self.path).query)
+        known = _query_text(params, "unless", "")
+        snapshot = queue.snapshot()
+        if known and known == snapshot["tag"]:
+            snapshot = {"tag": known, "unchanged": True}
+        self._send_json(200, snapshot)
 
     def _route_queue_post(self, path):
         queue = self.server.api.queue

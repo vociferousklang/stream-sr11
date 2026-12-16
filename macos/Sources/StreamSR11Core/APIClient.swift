@@ -490,8 +490,18 @@ public final class StreamSR11APIClient: @unchecked Sendable {
         return try await perform(request)
     }
 
-    public func queueSnapshot() async throws -> QueueSnapshot {
-        try await get("/v1/queue")
+    /// The queue, or `known` itself when nothing has changed since.
+    public func queueSnapshot(
+        unless known: QueueSnapshot? = nil,
+    ) async throws -> QueueSnapshot {
+        guard let known else { return try await get("/v1/queue") }
+        let poll: QueuePoll = try await get(
+            "/v1/queue", query: [URLQueryItem(name: "unless", value: known.tag)],
+        )
+        switch poll {
+        case .unchanged: return known
+        case .changed(let snapshot): return snapshot
+        }
     }
 
     public func queuePlayAlbum(

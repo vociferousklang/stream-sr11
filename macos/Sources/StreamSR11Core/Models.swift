@@ -423,7 +423,6 @@ public struct QueueSnapshot: Codable, Sendable, Equatable {
     public let requestedEntryId: String?
     public let requested: QueueEntry?
     public let active: Bool
-    public let upcoming: [QueueEntry]
     public let shuffle: Bool
     public let repeatMode: String
     public let mode: String
@@ -441,15 +440,42 @@ public struct QueueSnapshot: Codable, Sendable, Equatable {
     public let lastRequestId: String?
     public let lastOutcome: String?
     public let staleEntries: Int
-    public let updatedAt: String
+    /// Names this content, to ask for the queue only when it has changed.
+    public let tag: String
+
+    /// The entries after the current one, or after the requested one before
+    /// anything plays; the whole queue when there is neither.
+    public var upcoming: [QueueEntry] {
+        guard let anchor = currentEntryId ?? requestedEntryId,
+              let index = order.firstIndex(of: anchor) else { return entries }
+        let known = Dictionary(entries.map { ($0.entryId, $0) }) { first, _ in first }
+        return order[(index + 1)...].compactMap { known[$0] }
+    }
 
     enum CodingKeys: String, CodingKey {
         case entries, order, currentEntryId, current, requestedEntryId
-        case requested, active, upcoming, shuffle
+        case requested, active, shuffle
         case repeatMode = "repeat"
         case mode, generationId, profileKey, completed, detached, detachReason
         case uncertain, message, lastDeviceTrackId, lastDeviceState, lastRequestId
-        case lastOutcome, staleEntries, updatedAt
+        case lastOutcome, staleEntries, tag
+    }
+}
+
+/// The answer to a repeated question for the queue: nothing new, or all of it.
+enum QueuePoll: Decodable {
+    case unchanged
+    case changed(QueueSnapshot)
+
+    private enum CodingKeys: String, CodingKey { case unchanged }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if try container.decodeIfPresent(Bool.self, forKey: .unchanged) == true {
+            self = .unchanged
+        } else {
+            self = .changed(try QueueSnapshot(from: decoder))
+        }
     }
 }
 

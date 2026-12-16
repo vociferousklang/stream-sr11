@@ -80,6 +80,38 @@ class QueueAPITests(unittest.TestCase):
         self.assertEqual(body["entries"], [])
         self.assertIsNone(body["current"])
 
+    def test_every_queue_answer_names_its_content(self):
+        for path, body in (
+            ("play-album", {"album_id": self.album_a}),
+            ("add-album", {"album_id": self.album_a}),
+            ("add-track", {"device_track_id": self.track_a1["device_track_id"]}),
+            ("replace", {"device_track_ids": [self.track_a1["device_track_id"]]}),
+            ("play", {}), ("next", {}), ("previous", {}),
+            ("shuffle", {"enabled": True}), ("repeat", {"mode": "all"}),
+            ("detach", {}), ("clear-upcoming", {}), ("clear", {}),
+        ):
+            status, answer = self.request("/v1/queue/" + path, body=body)
+            self.assertEqual(status, 200, path)
+            _, queue = self.request("/v1/queue", method="GET")
+            self.assertEqual(answer["tag"], queue["tag"], path)
+
+    def test_unchanged_queue_is_not_sent_again(self):
+        _, queue = self.request(
+            "/v1/queue/play-album", body={"album_id": self.album_a},
+        )
+        path = f"/v1/queue?unless={queue['tag']}"
+        # A save that only moves the time stamp is not a change.
+        self.queue._save()
+        self.assertEqual(
+            self.request(path, method="GET"),
+            (200, {"tag": queue["tag"], "unchanged": True}),
+        )
+        # A change without a new revision still counts.
+        self.queue._state.message = "something to show"
+        _, changed = self.request(path, method="GET")
+        self.assertEqual(changed["message"], "something to show")
+        self.assertNotEqual(changed["tag"], queue["tag"])
+
     def test_play_album_and_mutate_queue(self):
         status, body = self.request(
             "/v1/queue/play-album", body={"album_id": self.album_a},
