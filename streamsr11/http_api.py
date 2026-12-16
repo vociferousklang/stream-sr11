@@ -5,13 +5,11 @@ versioned JSON endpoints and uses the service's bounded event subscriptions for
 server-sent events. Standard library only; no network listener is created until
 ``LocalHTTPAPI.start()`` is called.
 """
-from collections import deque
 from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 import hmac
 import ipaddress
 import json
-from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import secrets
@@ -33,9 +31,7 @@ from .cached_library import (
 from .library import BrowseContext
 from .album_info import AlbumInfoError
 from .enrichment import (
-    ArtworkEnrichmentService,
     EnrichmentError,
-    EnrichmentJobManager,
     EnrichmentUnavailable,
 )
 from .discovery import FinderBusy
@@ -43,7 +39,6 @@ from .dlna import PAGE as DLNA_PAGE, DlnaBusy, DlnaError, DlnaNotFound
 from .library_scan import ScanBusy
 from .library_store import LibraryNotFoundError
 from .queue import (
-    PlaybackQueue,
     QueueError,
     QueueStaleError,
     QueueUncertain,
@@ -60,7 +55,6 @@ from .metadata import (
 from .playlists import PlaylistError, PlaylistNotFound
 from .user_library import DlnaFavourite, UserLibraryError
 from .service import (
-    CommandResult,
     DuplicateRequestError,
     EventTimeout,
     LibraryKind,
@@ -68,7 +62,6 @@ from .service import (
     SelectionRequest,
     ServiceBusy,
     ServiceCancelled,
-    ServiceError,
     ServiceJournalBusy,
     ServiceNotRunning,
     ServiceOwnershipError,

@@ -392,10 +392,6 @@ public struct RemoveArtworkResponse: Codable, Sendable, Equatable {
     public let lookup: AlbumLookupInfo
 }
 
-public struct MissingArtworkResponse: Codable, Sendable {
-    public let items: [AlbumSummary]
-}
-
 public struct QueueEntry: Codable, Identifiable, Hashable, Sendable {
     public let entryId: String
     public let deviceTrackId: Int

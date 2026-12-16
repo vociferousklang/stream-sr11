@@ -81,7 +81,7 @@ class SessionTests(unittest.TestCase):
         self.assertFalse(sup.state.connected)
         session.close()
         self.assertTrue(session.snapshot().connected)
-        self.assertTrue(session.sequence_snapshot().connected)
+        self.assertTrue(session.sequence.snapshot().connected)
 
     def test_settle_waits_out_the_remaining_delay(self):
         with patch("streamsr11.live_controller.time.monotonic", return_value=20.5), \

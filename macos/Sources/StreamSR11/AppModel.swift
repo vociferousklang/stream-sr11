@@ -1878,13 +1878,6 @@ final class AppModel: ObservableObject {
         }
     }
 
-    var canDisconnect: Bool {
-        switch connectionState {
-        case .connected, .error: return true
-        default: return false
-        }
-    }
-
     var serviceMayBeActive: Bool {
         if let state = serviceStatus?.state {
             return state != "stopped"
@@ -1918,12 +1911,6 @@ final class AppModel: ObservableObject {
     var nowPlayingDurationMs: Int? {
         // What the SR11 says now wins over what was saved earlier.
         nowPlaying?.durationMs ?? nowPlayingTrack?.durationMs
-    }
-
-    /// Reading this in a view body does not subscribe to progress ticks;
-    /// views that show the position observe `playbackProgress` instead.
-    var nowPlayingProgressMs: Int? {
-        playbackProgress.progressMs
     }
 
     private func refreshNowPlayingArtworkColour() {
@@ -2387,10 +2374,6 @@ final class AppModel: ObservableObject {
             guard session == backendSession, requestID == connectionRequestID else { return }
             nowPlayingTrack = nil
         }
-    }
-
-    var libraryCounts: LibraryCounts? {
-        health?.counts
     }
 
     var isBackendReady: Bool {

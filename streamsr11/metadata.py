@@ -10,7 +10,7 @@ the matching and orchestration code can be tested entirely offline.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -519,11 +519,6 @@ def album_named_after_artist(album_name: Optional[str],
     if not key:
         return False
     return any(artist_compare_text(artist) == key for artist in artists if artist)
-
-
-def title_tokens(value: Optional[str]) -> tuple[str, ...]:
-    text = normalize_compare_text(value)
-    return tuple(token for token in text.split() if token)
 
 
 def _sequence_ratio(left: str, right: str) -> float:
@@ -1363,14 +1358,6 @@ class MusicBrainzClient:
             ttl=30 * 24 * 3600,
         )
 
-    def lookup_release_group(self, mbid: str) -> dict:
-        return self._request_json(
-            f"/release-group/{quote(mbid)}",
-            {"inc": "artist-credits", "fmt": "json"},
-            ttl=30 * 24 * 3600,
-        )
-
-
 def _select_cover_url(image: dict) -> Optional[str]:
     """Prefer 500px, then 1200px, then the original provider image."""
     thumbnails = image.get("thumbnails") or {}
@@ -1734,7 +1721,3 @@ def releases_from_recording_search(recordings: Sequence[dict]
                 status=release.get("status"),
             ))
     return hits
-
-
-def utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")

@@ -591,7 +591,7 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(sum("COUNT(*) FROM track_positions" in sql for sql in statements), 1)
         self.assertEqual(len({e.entry_id for e in entries}), 3)
         for entry, device_id in zip(entries, ids):
-            expected = self.queue.entry_for_track(device_id)
+            expected = self.queue._track_entry(device_id)
             self.assertEqual(replace(entry, entry_id=expected.entry_id), expected)
 
     def test_batch_crosses_sql_page_boundary_without_reordering(self):
@@ -1341,68 +1341,6 @@ class QueueTests(unittest.TestCase):
         state = self.queue.snapshot()
         self.assertFalse(state["active"])
         self.assertEqual(state["current_entry_id"], current_before)
-        self.assertTrue(state["last_outcome"].startswith("superseded_"))
-
-    def _completion_now(self, entry):
-        return SimpleNamespace(
-            state=0, track_id=entry["device_track_id"],
-            progress_ms=0, duration_ms=entry["duration_ms"] or 1000,
-        )
-
-    def _assert_pause_barrier(self, mutation):
-        self.queue.add_track(self.tracks_a[0]["device_track_id"])
-        entry = self.queue.snapshot()["entries"][0]
-        self.queue.play_entry(entry["entry_id"])
-        now = self._completion_now(entry)
-        self.queue._before_pause = (
-            lambda now, revision, entry_id: mutation()
-        )
-        try:
-            self.queue._pause_after_completion(now)
-        finally:
-            self.queue._before_pause = (
-                PlaybackQueue._before_pause.__get__(self.queue)
-            )
-        self.assertEqual(self.controller.pause_calls, 0)
-
-    def test_pause_barrier_detach(self):
-        self._assert_pause_barrier(self.queue.detach_external)
-
-    def test_pause_barrier_append(self):
-        self._assert_pause_barrier(
-            lambda: self.queue.add_track(
-                self.tracks_b[0]["device_track_id"],
-            )
-        )
-
-    def test_pause_barrier_clear(self):
-        self._assert_pause_barrier(self.queue.clear)
-
-    def test_pause_barrier_replacement_playback(self):
-        self._assert_pause_barrier(
-            lambda: self.queue.play_album(self.album_b)
-        )
-
-    def test_pause_barrier_shutdown(self):
-        self._assert_pause_barrier(self.queue.stop)
-
-    def test_pause_publication_guard_after_detach(self):
-        self.queue.add_track(self.tracks_a[0]["device_track_id"])
-        entry = self.queue.snapshot()["entries"][0]
-        self.queue.play_entry(entry["entry_id"])
-        now = self._completion_now(entry)
-        self.queue._after_pause = (
-            lambda result, revision, entry_id: self.queue.detach_external()
-        )
-        try:
-            self.queue._pause_after_completion(now)
-        finally:
-            self.queue._after_pause = (
-                PlaybackQueue._after_pause.__get__(self.queue)
-            )
-        state = self.queue.snapshot()
-        self.assertFalse(state["active"])
-        self.assertFalse(state["completed"])
         self.assertTrue(state["last_outcome"].startswith("superseded_"))
 
     def test_resume_barrier_detach(self):

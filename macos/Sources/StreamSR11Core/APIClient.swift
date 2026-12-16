@@ -275,23 +275,6 @@ public final class StreamSR11APIClient: @unchecked Sendable {
         ], timeout: 30)
     }
 
-    public func select(preview: SelectionPreviewResponse,
-                       requestID: String) async throws -> CommandResultResponse {
-        try await post("/v1/commands/select", body: [
-            "context": "all_songs",
-            "position": preview.allSongsPosition,
-            "expected_title": preview.title,
-            "expected_id": preview.deviceTrackId,
-            "expected_total": preview.allSongsTotal,
-            "expected_generation_id": preview.generationId,
-            "fast": true,
-            "fallback_to_full": false,
-            "reject_current_track": true,
-            "readiness_timeout": 20.0,
-            "request_id": requestID,
-        ], timeout: 300)
-    }
-
     public func selectVerified(track: TrackSummary,
                                preview: SelectionPreviewResponse,
                                requestID: String) async throws
@@ -347,14 +330,6 @@ public final class StreamSR11APIClient: @unchecked Sendable {
 
     public func enrichmentCoverage() async throws -> ArtworkCoverage {
         try await get("/v1/local/enrichment/coverage")
-    }
-
-    public func missingArtwork(limit: Int = 100) async throws
-        -> MissingArtworkResponse {
-        try await get(
-            "/v1/local/enrichment/missing",
-            query: [URLQueryItem(name: "limit", value: String(limit))],
-        )
     }
 
     /// Search terms the owner typed; empty values mean "use the catalogue".

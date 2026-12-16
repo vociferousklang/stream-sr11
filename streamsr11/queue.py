@@ -8,7 +8,7 @@ and are advanced only when the device reports a track change.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import functools
 import hashlib
@@ -156,7 +156,6 @@ class QueueState:
     last_outcome: Optional[str] = None
     last_requested_entry_id: Optional[str] = None
     pending_entry_id: Optional[str] = None
-    pending_since: Optional[float] = None
     finish_watch_since: Optional[float] = None
     revision: int = 0
     updated_at: str = ""
@@ -664,10 +663,6 @@ class PlaybackQueue:
     def _track_entry(self, device_track_id: int) -> QueueEntry:
         track = self.library.track_by_device_id(device_track_id)
         return self._entry_from_track(track)
-
-    def entry_for_track(self, device_track_id: int) -> QueueEntry:
-        """Build one validated queue entry for a device track ID."""
-        return self._track_entry(device_track_id)
 
     def entries_for_tracks(self, device_track_ids):
         """Reuse validation for repeats, but give each occurrence its own queue id."""
@@ -1255,12 +1250,6 @@ class PlaybackQueue:
     def _after_dispatch(self, entry, result, *, automatic, revision):
         """Test seam: after the controller result, before publication."""
 
-    def _before_pause(self, now, *, revision, entry_id):
-        """Test seam: after the completion decision, before pause dispatch."""
-
-    def _after_pause(self, result, *, revision, entry_id):
-        """Test seam: after the pause result, before publication."""
-
     def _before_resume(self, now, *, revision, entry_id):
         """Test seam: after resume validation, before play dispatch."""
 
@@ -1539,116 +1528,6 @@ class PlaybackQueue:
                 self._save()
         else:
             self._state.finish_watch_since = None
-
-    def _pause_after_completion(self, now) -> None:
-        with self._command_lock:
-            self._pause_after_completion_locked(now)
-
-    def _pause_after_completion_locked(self, now) -> None:
-        with self._lock:
-            if not self._state.active or self._state.uncertain:
-                return
-            current = self._state.current
-            if current is None:
-                return
-            if self._state.next_entry() is not None or self._state.repeat == "all":
-                return
-            if getattr(now, "state", None) == 1:
-                self._state.active = False
-                self._state.completed = True
-                self._state.message = "queue finished; device already paused"
-                self._touch()
-                self._save()
-                return
-            pause_revision = self._state.revision
-            pause_entry_id = current.entry_id
-            self._state.message = "queue finished; pausing device"
-            self._save()
-
-        self._before_pause(
-            now, revision=pause_revision, entry_id=pause_entry_id,
-        )
-        with self._lock:
-            invalid = (
-                self._stop.is_set()
-                or not self._state.active
-                or self._state.uncertain
-                or self._state.revision != pause_revision
-                or self._state.current_entry_id != pause_entry_id
-                or self._state.next_entry() is not None
-                or self._state.repeat == "all"
-            )
-            if invalid:
-                self._state.message = "queue completion pause superseded"
-                self._save()
-                return
-
-        if self._stop.is_set():
-            with self._lock:
-                self._state.message = "queue completion pause aborted by shutdown"
-                self._save()
-            return
-        request_id = f"queue-pause-{uuid.uuid4().hex}"
-        try:
-            result = self.controller.pause(request_id=request_id)
-        except Exception as exc:
-            with self._lock:
-                self._state.active = False
-                self._state.completed = True
-                self._state.message = (
-                    f"queue finished; completion pause failed: {exc}"
-                )
-                self._touch()
-                self._save()
-            return
-        state = getattr(result.state, "value", str(result.state))
-        self._after_pause(
-            result, revision=pause_revision, entry_id=pause_entry_id,
-        )
-        with self._lock:
-            superseded = (
-                self._stop.is_set()
-                or self._state.revision != pause_revision
-                or self._state.current_entry_id != pause_entry_id
-            )
-            self._state.last_request_id = getattr(result, "request_id", request_id)
-            self._state.last_outcome = state
-            if superseded:
-                if state == "uncertain":
-                    self._state.uncertain = True
-                    self._state.message = (
-                        "queue completion pause outcome is uncertain and was "
-                        "superseded by a queue change; inspect the device"
-                    )
-                else:
-                    self._state.message = (
-                        "queue completion pause result was superseded by a "
-                        "queue change"
-                    )
-                self._state.last_outcome = f"superseded_{state}"
-                self._save()
-                return
-            if state == "confirmed":
-                self._state.active = False
-                self._state.completed = True
-                self._state.message = "queue finished; device paused"
-                self._touch()
-            elif state == "uncertain":
-                self._state.uncertain = True
-                self._state.message = (
-                    "queue completion pause outcome is uncertain; inspect the "
-                    "device"
-                )
-                self._touch()
-            else:
-                self._state.active = False
-                self._state.completed = True
-                self._state.message = (
-                    "queue finished; completion pause rejected: "
-                    f"{getattr(result, 'reason', None) or state}"
-                )
-                self._touch()
-            self._save()
 
     @_serialized
     def _poll(self) -> None:

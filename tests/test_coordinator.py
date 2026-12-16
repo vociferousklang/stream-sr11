@@ -474,20 +474,6 @@ class CoordinatorTests(unittest.TestCase):
         self.assertEqual(factory.calls, 0)
         self.assertEqual(restored.ledger.snapshot()[0].state, IntentState.UNCERTAIN)
 
-    def test_read_only_refresh_is_available_while_uncertain(self):
-        coordinator = self.make([
-            Behavior(send_exception=OSError('connection lost')),
-            Behavior(status_result=dict(STATUS)),
-        ])
-        uncertain = coordinator.submit(ToggleIntent())
-        self.assertEqual(uncertain.state, CommandState.UNCERTAIN)
-        status = coordinator.refresh_status()
-        self.assertEqual(status['song']['id'], 1)
-        self.assertEqual(self.factory.calls, 2)
-        self.assertEqual(coordinator.observation.snapshot().track_id, 1)
-        self.assertFalse(coordinator.observation.snapshot().connected)
-        self.assertEqual(coordinator.ledger.snapshot()[0].state, IntentState.UNCERTAIN)
-
     def test_persistence_failure_before_send_prevents_transmission(self):
         persistence = RecordingPersistence(fail_before=True)
         coordinator = self.make([Behavior()], persistence=persistence)

@@ -389,10 +389,6 @@ class CommandCoordinator:
         return self._observation
 
     @property
-    def current_outcome(self) -> Optional[CommandOutcome]:
-        return self._current
-
-    @property
     def outcomes(self) -> Tuple[CommandOutcome, ...]:
         return tuple(self._outcomes.values())
 
@@ -815,31 +811,6 @@ class CommandCoordinator:
         updated = replace(outcome, durable=durable, uncertainty=intent)
         self._publish(updated)
         return updated
-
-    def refresh_status(self):
-        """Read-only status synchronisation; allowed while a write is uncertain."""
-        self._ensure_open()
-        if not self._operation_lock.acquire(blocking=False):
-            raise CoordinatorBusy('coordinator-managed operation is active')
-        try:
-            self._ensure_open()
-            self._cancel.clear()
-            self._supervisor.reset_cancellation()
-            connection = self._supervisor.connect()
-            generation = connection.generation
-            self._observation.mark_connected(generation, now=self._clock())
-            status = self._supervisor.session.status()
-            self._observation.observe_status(
-                status, now=self._clock(), generation=generation,
-            )
-            self._supervisor.note_activity(now=self._clock())
-            return status
-        finally:
-            try:
-                self._supervisor.release()
-            finally:
-                self._observation.mark_disconnected(now=self._clock())
-                self._operation_lock.release()
 
     def _rebuild_request_map(self):
         self._request_intents = {

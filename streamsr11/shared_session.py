@@ -15,7 +15,7 @@ from typing import Callable, Optional
 
 from .attached import AttachedObservationSession
 from .connection import ConnectionSupervisor
-from .coordinator import CommandCoordinator, CommandState
+from .coordinator import CommandCoordinator
 from .observation import PlaybackObservationStore
 from .persistence import (
     WRITER_LOCK_POLL, WRITER_LOCK_TIMEOUT, DurableUncertaintyStore,

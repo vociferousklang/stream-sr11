@@ -47,7 +47,6 @@ from .shared_session import (
     SharedSessionCancelled,
     SharedSessionCommand,
     SharedSessionError,
-    SharedSessionSnapshot,
 )
 from .uncertainty import CommandIntent, IntentState, ReconciliationDecision
 

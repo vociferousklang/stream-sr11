@@ -576,10 +576,6 @@ class LocalSession:
             self._album_listing = listing
         return listing
 
-    def forget_album_listing(self):
-        """Drop the remembered album listing (for example after a refresh)."""
-        self._album_listing = None
-
     def album_tracks(self, album, **kwargs):
         album = self._context_name(album, 'Album', allow_utf8=True)
         self.stage = 'album track listing'

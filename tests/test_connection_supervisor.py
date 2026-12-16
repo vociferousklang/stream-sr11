@@ -8,7 +8,7 @@ from streamsr11.connection import (
     classify_connection_error,
     local_session_factory,
 )
-from streamsr11.lifecycle import CloseReason, ConnectionPhase, StorageReadinessModel
+from streamsr11.lifecycle import CloseReason, ConnectionPhase
 from streamsr11.protocol import Frame, FrameDecoder, ProtocolError
 
 
@@ -222,18 +222,6 @@ class ConnectionSupervisorTests(unittest.TestCase):
         self.assertEqual(factory.calls, 1)
         self.assertEqual(factory.exit_calls, 1)
         self.assertEqual(supervisor.snapshot().close_reason, CloseReason.PROTOCOL_ERROR)
-
-    def test_reconnect_generation_does_not_change_storage_epoch(self):
-        storage = StorageReadinessModel()
-        storage.observe_root(USB)
-        supervisor = ConnectionSupervisor(FakeFactory(), initial_backoff=0)
-        first = supervisor.connect()
-        self.assertEqual(first.generation, 1)
-        supervisor.release()
-        second = supervisor.connect()
-        self.assertEqual(second.generation, 2)
-        self.assertEqual(storage.snapshot().epoch, 0)
-        self.assertEqual(storage.snapshot().phase.value, 'ready')
 
     def test_note_activity_updates_connected_timestamp(self):
         clock = FakeClock()

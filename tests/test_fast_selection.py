@@ -240,24 +240,6 @@ class FastSelectionTests(unittest.TestCase):
         self.assertEqual(first['timings'].network_requests, 6)
         self.assertEqual(second['timings'].network_requests, 5)
 
-    def test_forget_album_listing_lists_again(self):
-        album = '8260'
-        total = 8
-        rows = track_rows(0, total)
-        steps = (self.album_selection_steps(album, total, rows, 2, listed=True)
-                 + WARM + self.album_selection_steps(album, total, rows, 3, listed=True,
-                                                     prior=1002))
-
-        def action(s):
-            s.play_album(album, 2, 'Track 2', expected_id=1002,
-                         expected_total=total, fast=True, page_delay=0)
-            s.forget_album_listing()
-            return s.play_album(album, 3, 'Track 3', expected_id=1003,
-                                expected_total=total, fast=True, page_delay=0)
-
-        result = self.run_fast(steps, action)
-        self.assertEqual(result['timings'].network_requests, 6)
-
     def test_incomplete_album_listing_is_not_cached(self):
         session = self.identified_session()
         calls = []

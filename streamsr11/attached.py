@@ -423,6 +423,3 @@ class AttachedObservationSession:
 
     def snapshot(self) -> PlaybackSnapshot:
         return self.observation.snapshot()
-
-    def sequence_snapshot(self) -> NativeSequenceSnapshot:
-        return self.sequence.snapshot()
